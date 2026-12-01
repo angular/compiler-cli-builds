@@ -20,7 +20,7 @@ import {
   SymbolKind,
   findFirstMatchingNode,
   hasExpressionIdentifier
-} from "../chunk-MTGRZ4Y6.js";
+} from "../chunk-GRRTTIKO.js";
 import {
   ErrorCode,
   validateAndRewriteCoreSymbol

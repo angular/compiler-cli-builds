@@ -19,3 +19,4 @@ export declare function adaptTypeCheckBlockMetadata(ref: Reference<ClassDeclarat
     tcbMeta: TcbTypeCheckBlockMetadata;
     component: TcbComponentMetadata;
 };
+export declare function extractNameFromExpr(node: ts.Node): string | null;

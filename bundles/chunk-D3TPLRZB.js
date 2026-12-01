@@ -8,7 +8,7 @@ import {
   TrackedIncrementalBuildStrategy,
   freshCompilationTicket,
   incrementalFromCompilerTicket
-} from "./chunk-VVBJTY4M.js";
+} from "./chunk-IS6WXG2D.js";
 import {
   ActivePerfRecorder,
   PerfCheckpoint,
@@ -16,11 +16,11 @@ import {
   PerfPhase,
   TsCreateProgramDriver,
   retagAllTsFiles
-} from "./chunk-Y552PRKN.js";
+} from "./chunk-CRK4IH33.js";
 import {
   OptimizeFor,
   replaceTsWithNgInErrors
-} from "./chunk-MTGRZ4Y6.js";
+} from "./chunk-GRRTTIKO.js";
 import {
   absoluteFrom,
   createFileSystemTsReadDirectoryFn,
@@ -683,4 +683,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-5MB62ECN.js.map
+//# sourceMappingURL=chunk-D3TPLRZB.js.map
