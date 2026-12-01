@@ -31,6 +31,7 @@ import {
   TypeParameterEmitter,
   TypeScriptReflectionHost,
   assertSuccessfulReferenceEmit,
+  attachAliasImportDeclaration,
   attachDefaultImportDeclaration,
   classMemberAccessLevelToString,
   createForeignComponentMatcher,
@@ -45,6 +46,8 @@ import {
   flattenInheritedDirectiveMetadata,
   generateInlineTypeCtor,
   generateTcbTypeParameters,
+  getAliasImportDeclaration,
+  getContainingImportDeclaration,
   getDefaultImportDeclaration,
   getProjectRelativePath,
   getSourceFile,
@@ -83,7 +86,7 @@ import {
   translateStatement,
   translateType,
   typeNodeToValueExpr
-} from "./chunk-MTGRZ4Y6.js";
+} from "./chunk-GRRTTIKO.js";
 import {
   ErrorCode
 } from "./chunk-JSEB7RQH.js";
@@ -413,10 +416,15 @@ function valueReferenceToExpression(valueRef) {
     }
     return expr;
   } else {
-    let importExpr = new ExternalExpr({
-      moduleName: valueRef.moduleName,
-      name: valueRef.importedName
-    });
+    let importExpr;
+    if (valueRef.reusableImport !== void 0) {
+      const { name } = valueRef.reusableImport;
+      const local = new WrappedNodeExpr(ts2.setOriginalNode(ts2.factory.createIdentifier(name.text), name));
+      attachAliasImportDeclaration(local, valueRef.reusableImport);
+      importExpr = ts2.isNamespaceImport(valueRef.reusableImport) ? new ReadPropExpr(local, valueRef.importedName) : local;
+    } else {
+      importExpr = new ExternalExpr({ moduleName: valueRef.moduleName, name: valueRef.importedName });
+    }
     if (valueRef.nestedPath !== null) {
       for (const property of valueRef.nestedPath) {
         importExpr = new ReadPropExpr(importExpr, property);
@@ -1713,7 +1721,7 @@ function ivyTransformFactory(compilation, reflector, importRewriter, defaultImpo
   const recordWrappedNode = createRecorderFn(defaultImportTracker);
   return (context) => {
     return (file) => {
-      return perf.inPhase(PerfPhase.Compile, () => transformIvySourceFile(compilation, context, reflector, importRewriter, localCompilationExtraImportsTracker, file, isCore, isClosureCompilerEnabled, emitDeclarationOnly, refEmitter, enableTypeReification, recordWrappedNode));
+      return perf.inPhase(PerfPhase.Compile, () => transformIvySourceFile(compilation, context, reflector, importRewriter, defaultImportTracker, localCompilationExtraImportsTracker, file, isCore, isClosureCompilerEnabled, emitDeclarationOnly, refEmitter, enableTypeReification, recordWrappedNode));
     };
   };
 }
@@ -1748,10 +1756,9 @@ var IvyTransformationVisitor = class extends Visitor {
   recordWrappedNodeExpr;
   isClosureCompilerEnabled;
   isCore;
-  deferrableImports;
   refEmitter;
   enableTypeReification;
-  constructor(compilation, classCompilationMap, reflector, importManager, recordWrappedNodeExpr, isClosureCompilerEnabled, isCore, deferrableImports, refEmitter, enableTypeReification) {
+  constructor(compilation, classCompilationMap, reflector, importManager, recordWrappedNodeExpr, isClosureCompilerEnabled, isCore, refEmitter, enableTypeReification) {
     super();
     this.compilation = compilation;
     this.classCompilationMap = classCompilationMap;
@@ -1760,7 +1767,6 @@ var IvyTransformationVisitor = class extends Visitor {
     this.recordWrappedNodeExpr = recordWrappedNodeExpr;
     this.isClosureCompilerEnabled = isClosureCompilerEnabled;
     this.isCore = isCore;
-    this.deferrableImports = deferrableImports;
     this.refEmitter = refEmitter;
     this.enableTypeReification = enableTypeReification;
   }
@@ -1819,12 +1825,6 @@ var IvyTransformationVisitor = class extends Visitor {
     );
     return { node, after: statements };
   }
-  visitOtherNode(node) {
-    if (ts7.isImportDeclaration(node) && this.deferrableImports.has(node)) {
-      return null;
-    }
-    return node;
-  }
   /**
    * Return all decorators on a `Declaration` which are from @angular/core, or an empty set if none
    * are.
@@ -1872,7 +1872,7 @@ var IvyTransformationVisitor = class extends Visitor {
     return ts7.factory.replaceDecoratorsAndModifiers(node, combinedModifiers);
   }
 };
-function transformIvySourceFile(compilation, context, reflector, importRewriter, localCompilationExtraImportsTracker, file, isCore, isClosureCompilerEnabled, emitDeclarationOnly, refEmitter, enableTypeReification, recordWrappedNode) {
+function transformIvySourceFile(compilation, context, reflector, importRewriter, defaultImportTracker, localCompilationExtraImportsTracker, file, isCore, isClosureCompilerEnabled, emitDeclarationOnly, refEmitter, enableTypeReification, recordWrappedNode) {
   const constantPool = new ConstantPool(isClosureCompilerEnabled);
   const importManager = new ImportManager({
     ...presetImportManagerForceNamespaceImports,
@@ -1883,8 +1883,22 @@ function transformIvySourceFile(compilation, context, reflector, importRewriter,
   if (emitDeclarationOnly) {
     return file;
   }
-  const transformationVisitor = new IvyTransformationVisitor(compilation, compilationVisitor.classCompilationMap, reflector, importManager, recordWrappedNode, isClosureCompilerEnabled, isCore, compilationVisitor.deferrableImports, refEmitter, enableTypeReification);
+  const transformationVisitor = new IvyTransformationVisitor(compilation, compilationVisitor.classCompilationMap, reflector, importManager, recordWrappedNode, isClosureCompilerEnabled, isCore, refEmitter, enableTypeReification);
   let sf = visit(file, transformationVisitor, context);
+  const { deferrableImports } = compilationVisitor;
+  if (deferrableImports.size > 0) {
+    sf = ts7.factory.updateSourceFile(sf, sf.statements.flatMap((stmt) => {
+      const original = ts7.getOriginalNode(stmt);
+      if (!ts7.isImportDeclaration(stmt) || !ts7.isImportDeclaration(original)) {
+        return [stmt];
+      }
+      if (!deferrableImports.has(original)) {
+        return [stmt];
+      }
+      const filtered = defaultImportTracker.filterUsedImport(stmt);
+      return filtered !== null ? [filtered] : [];
+    }));
+  }
   const downlevelTranslatedCode = getLocalizeCompileTarget(context) < ts7.ScriptTarget.ES2015;
   const constants = constantPool.statements.map((stmt) => translateStatement(file, stmt, importManager, {
     recordWrappedNode,
@@ -1955,6 +1969,10 @@ function createRecorderFn(defaultImportTracker) {
     const importDecl = getDefaultImportDeclaration(node);
     if (importDecl !== null) {
       defaultImportTracker.recordUsedImport(importDecl);
+    }
+    const reusedImport = getAliasImportDeclaration(node);
+    if (reusedImport !== null) {
+      defaultImportTracker.recordUsedAlias(reusedImport);
     }
   };
 }
@@ -2174,7 +2192,7 @@ function signalMetadataTransform(program) {
 }
 
 // packages/compiler-cli/src/ngtsc/annotations/directive/src/shared.js
-import { ArrowFunctionExpr, ClassPropertyMapping, createMayBeForwardRefExpression as createMayBeForwardRefExpression2, DYNAMIC_TYPE, emitDistinctChangesOnlyDefaultValue, ExternalExpr as ExternalExpr2, ExternalReference, getSafePropertyAccessString, literal as literal2, LiteralArrayExpr as LiteralArrayExpr2, literalMap as literalMap2, parseHostBindings, R3Identifiers, verifyHostBindings, WrappedNodeExpr as WrappedNodeExpr5 } from "@angular/compiler";
+import { ArrowFunctionExpr, ClassPropertyMapping, createMayBeForwardRefExpression as createMayBeForwardRefExpression2, DYNAMIC_TYPE, emitDistinctChangesOnlyDefaultValue, ExternalExpr as ExternalExpr2, ExternalReference, getSafePropertyAccessString, literal as literal2, LiteralArrayExpr as LiteralArrayExpr2, literalMap as literalMap2, parseHostBindings, R3Identifiers, ReadPropExpr as ReadPropExpr2, verifyHostBindings, WrappedNodeExpr as WrappedNodeExpr5 } from "@angular/compiler";
 import ts16 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/annotations/common/src/di.js
@@ -3224,7 +3242,7 @@ function extractDirectiveMetadata(clazz, decorator, reflector, importTracker, ev
   }
   const rawCtorDeps = getConstructorDependencies(clazz, reflector, isCore);
   const ctorDeps = selector !== null ? validateConstructorDependencies(clazz, rawCtorDeps) : unwrapConstructorDependencies(rawCtorDeps);
-  const isStructural = ctorDeps !== null && ctorDeps !== "invalid" && ctorDeps.some((dep) => dep.token instanceof ExternalExpr2 && dep.token.value.moduleName === "@angular/core" && dep.token.value.name === "TemplateRef");
+  const isStructural = ctorDeps !== null && ctorDeps !== "invalid" && ctorDeps.some((dep) => isTemplateRefToken(dep.token));
   let isStandalone = implicitStandaloneValue;
   let diagnostics;
   if (directive.has("standalone")) {
@@ -3879,7 +3897,7 @@ function parseDecoratorInputTransformFunction(clazz, classPropertyName, value, r
         type: ref
       };
     }
-    const node2 = value instanceof Reference ? value.getIdentityIn(clazz.getSourceFile()) : value.node;
+    const node2 = value instanceof Reference ? value.getExpressionIn(clazz.getSourceFile()) : value.node;
     const entityName = node2 ? expressionToEntityName(node2) : null;
     if (entityName !== null) {
       const typeQuery = ts16.factory.createTypeQueryNode(entityName);
@@ -3895,7 +3913,7 @@ function parseDecoratorInputTransformFunction(clazz, classPropertyName, value, r
     throw createValueHasWrongTypeError(value.node, value, "Input transform function could not be referenced");
   }
   if (compilationMode === CompilationMode.LOCAL) {
-    const node2 = value instanceof Reference ? value.getIdentityIn(clazz.getSourceFile()) : value.node;
+    const node2 = value instanceof Reference ? value.getExpressionIn(clazz.getSourceFile()) : value.node;
     if (node2 === null) {
       throw createValueHasWrongTypeError(value.node, value, "Input transform function could not be referenced");
     }
@@ -3921,7 +3939,7 @@ function parseDecoratorInputTransformFunction(clazz, classPropertyName, value, r
       throw new FatalDiagnosticError(ErrorCode.CONFLICTING_INPUT_TRANSFORM, value.node, `Class cannot have both a transform function on Input ${classPropertyName} and a static member called ${conflictingName}`);
     }
   }
-  const node = value instanceof Reference ? value.getIdentityIn(clazz.getSourceFile()) : value.node;
+  const node = value instanceof Reference ? value.getExpressionIn(clazz.getSourceFile()) : value.node;
   if (node === null) {
     throw createValueHasWrongTypeError(value.node, value, "Input transform function could not be referenced");
   }
@@ -4219,6 +4237,19 @@ function extractHostBindingResources(nodes) {
     result.add({ path: null, node });
   }
   return result;
+}
+function isTemplateRefToken(token) {
+  if (token instanceof ExternalExpr2) {
+    return token.value.moduleName === "@angular/core" && token.value.name === "TemplateRef";
+  }
+  const local = token instanceof ReadPropExpr2 ? token.receiver : token;
+  const binding = local instanceof WrappedNodeExpr5 ? getAliasImportDeclaration(local) : null;
+  if (binding === null) {
+    return false;
+  }
+  const importedName = token instanceof ReadPropExpr2 ? ts16.isNamespaceImport(binding) && token.name : ts16.isImportSpecifier(binding) && (binding.propertyName ?? binding.name).text;
+  const moduleSpecifier = getContainingImportDeclaration(binding)?.moduleSpecifier;
+  return importedName === "TemplateRef" && moduleSpecifier !== void 0 && ts16.isStringLiteral(moduleSpecifier) && moduleSpecifier.text === "@angular/core";
 }
 function expressionToEntityName(expr) {
   if (ts16.isIdentifier(expr)) {
@@ -7461,7 +7492,11 @@ function trackBindingName(node, results) {
 var TypeScriptPotentialTopLevelReadsVisitor = class extends PotentialTopLevelReadsVisitor {
   addWrappedNodeReads(node) {
     if (this.isTypeScriptNode(node)) {
-      this.addAllTopLevelIdentifiers(node);
+      if (ts26.isIdentifier(node)) {
+        this.allReads.add(node);
+      } else {
+        this.addAllTopLevelIdentifiers(node);
+      }
     }
   }
   /**
@@ -11724,7 +11759,8 @@ var TemplateTypeCheckerImpl = class {
           isForwardReference = true;
         }
       }
-      return { kind, symbolName: emitted.node.text, isForwardReference };
+      const symbolName = extractNameFromExpr(emitted.node);
+      return symbolName === null ? null : { kind, symbolName, isForwardReference };
     } else if (emitted instanceof ExternalExpr7 && emitted.value.moduleName !== null && emitted.value.name !== null) {
       return {
         kind,
@@ -14805,4 +14841,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-Y552PRKN.js.map
+//# sourceMappingURL=chunk-CRK4IH33.js.map

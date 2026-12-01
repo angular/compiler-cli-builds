@@ -7,6 +7,7 @@
  */
 import { WrappedNodeExpr } from '@angular/compiler';
 import ts from 'typescript';
+import { AliasImportDeclaration } from './patch_alias_reference_resolution';
 /**
  * Attaches a default import declaration to `expr` to indicate the dependency of `expr` on the
  * default import.
@@ -17,6 +18,16 @@ export declare function attachDefaultImportDeclaration(expr: WrappedNodeExpr<unk
  * dependency.
  */
 export declare function getDefaultImportDeclaration(expr: WrappedNodeExpr<unknown>): ts.ImportDeclaration | null;
+/**
+ * Attaches the author's import binding to `expr` to indicate that `expr` refers to the imported
+ * symbol through that binding, so that the binding has to survive emit.
+ */
+export declare function attachAliasImportDeclaration(expr: WrappedNodeExpr<unknown>, aliasDecl: AliasImportDeclaration): void;
+/**
+ * Obtains the import binding that `expr` refers to an imported symbol through, or `null` if it
+ * does not reuse an import.
+ */
+export declare function getAliasImportDeclaration(expr: WrappedNodeExpr<unknown>): AliasImportDeclaration | null;
 /**
  * TypeScript has trouble with generating default imports inside of transformers for some module
  * formats. The issue is that for the statement:
@@ -44,21 +55,29 @@ export declare function getDefaultImportDeclaration(expr: WrappedNodeExpr<unknow
  * encountered and emitted, and implements a transform which can correctly flag the imports as
  * required.
  *
- * This problem does not exist for non-default imports as the compiler can easily insert
- * "import * as X" style imports for those, and the "X" identifier survives transformation.
+ * Non-default imports could be replaced by an inserted "import * as X" style import instead, but
+ * the compiler reuses the author's named and namespace imports as well where it can, which needs
+ * the same treatment.
  */
 export declare class DefaultImportTracker {
     /**
-     * A `Map` which tracks the `Set` of `ts.ImportClause`s for default imports that were used in
-     * a given file name.
+     * A `Map` which tracks the `Set` of import bindings that generated code refers to in a given
+     * file name.
      */
     private sourceFileToUsedImports;
     recordUsedImport(importDecl: ts.ImportDeclaration): void;
+    recordUsedAlias(aliasDecl: AliasImportDeclaration): void;
     /**
-     * Get a `ts.TransformerFactory` which will preserve default imports that were previously marked
-     * as used.
+     * Narrows `importDecl` down to the bindings that generated code refers to, or returns `null` if
+     * none of its bindings were reused.
+     */
+    filterUsedImport(importDecl: ts.ImportDeclaration): ts.ImportDeclaration | null;
+    /**
+     * Get a `ts.TransformerFactory` which will preserve the imports that were previously marked as
+     * used.
      *
-     * This transformer must run after any other transformers which call `recordUsedImport`.
+     * This transformer must run after any other transformers which call `recordUsedImport` or
+     * `recordUsedAlias`.
      */
     importPreservingTransformer(): ts.TransformerFactory<ts.SourceFile>;
 }

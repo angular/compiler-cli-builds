@@ -27,7 +27,7 @@ import {
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.0+sha-8be1b69";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.0+sha-0e7ecf2";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
@@ -363,22 +363,22 @@ var LocalIdentifierStrategy = class {
       };
     }
     if (ref.isAmbient && importFlags & ImportFlags.AllowAmbientReferences) {
-      const identifier2 = identifierOfNode(ref.node);
-      if (identifier2 !== null) {
+      const identifier = identifierOfNode(ref.node);
+      if (identifier !== null) {
         return {
           kind: ReferenceEmitKind.Success,
-          expression: new WrappedNodeExpr(identifier2),
+          expression: new WrappedNodeExpr(identifier),
           importedFile: null
         };
       } else {
         return null;
       }
     }
-    const identifier = ref.getIdentityIn(context);
-    if (identifier !== null) {
+    const localExpr = ref.getExpressionIn(context);
+    if (localExpr !== null) {
       return {
         kind: ReferenceEmitKind.Success,
-        expression: new WrappedNodeExpr(identifier),
+        expression: new WrappedNodeExpr(localExpr),
         importedFile: null
       };
     } else {
@@ -610,7 +610,7 @@ import ts7 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/reflection/src/type_to_value.js
 import ts6 from "typescript";
-function typeToValue(typeNode, checker, isLocalCompilation) {
+function typeToValue(typeNode, checker, isLocalCompilation, clazz = null) {
   if (typeNode === null) {
     return missingType();
   }
@@ -638,6 +638,7 @@ function typeToValue(typeNode, checker, isLocalCompilation) {
     valueUnverified = true;
   }
   const firstDecl = local.declarations && local.declarations[0];
+  const canReuseImport = !isLocalCompilation && isReusableImport(local, clazz, checker);
   if (firstDecl !== void 0) {
     if (ts6.isImportClause(firstDecl) && firstDecl.name !== void 0) {
       if (firstDecl.phaseModifier === ts6.SyntaxKind.TypeKeyword) {
@@ -672,7 +673,8 @@ function typeToValue(typeNode, checker, isLocalCompilation) {
         moduleName,
         importedName,
         valueUnverified,
-        nestedPath
+        nestedPath,
+        reusableImport: canReuseImport && hasValueExport(importDeclaration, importedName, checker) ? firstDecl : void 0
       };
     } else if (ts6.isNamespaceImport(firstDecl)) {
       if (firstDecl.parent.phaseModifier === ts6.SyntaxKind.TypeKeyword) {
@@ -693,7 +695,8 @@ function typeToValue(typeNode, checker, isLocalCompilation) {
         moduleName,
         importedName,
         valueUnverified,
-        nestedPath
+        nestedPath,
+        reusableImport: canReuseImport && hasValueExport(importDeclaration, importedName, checker) ? firstDecl : void 0
       };
     }
   }
@@ -708,6 +711,28 @@ function typeToValue(typeNode, checker, isLocalCompilation) {
   } else {
     return unsupportedType(typeNode);
   }
+}
+var FACTORY_SCOPE_NAMES = /* @__PURE__ */ new Set([
+  "__ngFactoryType__",
+  "__ngConditionalFactory__"
+]);
+function isReusableImport(symbol, clazz, checker) {
+  if (clazz === null) {
+    return false;
+  }
+  if (FACTORY_SCOPE_NAMES.has(symbol.name) || symbol.name === `${clazz.name?.text}_Factory`) {
+    return false;
+  }
+  const valueOrAlias = ts6.SymbolFlags.Value | ts6.SymbolFlags.Alias;
+  return checker.resolveName(symbol.name, clazz, valueOrAlias, false) === symbol;
+}
+function hasValueExport(importDecl, importedName, checker) {
+  const moduleSymbol = checker.getSymbolAtLocation(importDecl.moduleSpecifier);
+  if (moduleSymbol === void 0) {
+    return false;
+  }
+  const exported = checker.getPropertyOfType(checker.getTypeOfSymbol(moduleSymbol), importedName);
+  return exported !== void 0 && checker.getExportsOfModule(moduleSymbol).includes(exported);
 }
 function unsupportedType(typeNode) {
   return {
@@ -850,7 +875,7 @@ var TypeScriptReflectionHost = class {
           typeNode = childTypeNodes[0];
         }
       }
-      const typeValueReference = typeToValue(typeNode, this.checker, this.isLocalCompilation);
+      const typeValueReference = typeToValue(typeNode, this.checker, this.isLocalCompilation, tsClazz);
       return {
         name,
         nameNode: node.name,
@@ -1442,6 +1467,7 @@ var Reference = class _Reference {
    */
   bestGuessOwningModule;
   identifiers = [];
+  expressions = [];
   /**
    * Indicates that the Reference was created synthetically, not as a result of natural value
    * resolution.
@@ -1513,11 +1539,25 @@ var Reference = class _Reference {
     this.identifiers.push(identifier);
   }
   /**
+   * Record a module-scoped `ns.Foo` property access on a namespace import by which it's valid to
+   * refer to this node within its source file.
+   */
+  addExpression(expr) {
+    this.expressions.push(expr);
+  }
+  /**
    * Get a `ts.Identifier` within this `Reference` that can be used to refer within the context of a
    * given `ts.SourceFile`, if any.
    */
   getIdentityIn(context) {
     return this.identifiers.find((id) => id.getSourceFile() === context) || null;
+  }
+  /**
+   * Get a `ts.Expression` (either a local `ts.Identifier` or a recorded namespace property access
+   * expression) within this `Reference` that can be used to refer to it in `context`, if any.
+   */
+  getExpressionIn(context) {
+    return this.getIdentityIn(context) || this.expressions.find((expr) => expr.getSourceFile() === context) || null;
   }
   /**
    * Get a `ts.Identifier` for this `Reference` that exists within the given expression.
@@ -1559,6 +1599,7 @@ var Reference = class _Reference {
   cloneWithAlias(alias) {
     const ref = new _Reference(this.node, this.isAmbient ? AmbientImport : this.bestGuessOwningModule);
     ref.identifiers = [...this.identifiers];
+    ref.expressions = [...this.expressions];
     ref._alias = alias;
     return ref;
   }
@@ -1566,6 +1607,7 @@ var Reference = class _Reference {
     const ref = new _Reference(this.node, this.isAmbient ? AmbientImport : this.bestGuessOwningModule);
     ref._alias = this._alias;
     ref.identifiers = [];
+    ref.expressions = [];
     return ref;
   }
 };
@@ -1725,6 +1767,9 @@ var R3SymbolsImportRewriter = class {
   }
 };
 
+// packages/compiler-cli/src/ngtsc/imports/src/default.js
+import ts10 from "typescript";
+
 // packages/compiler-cli/src/ngtsc/imports/src/patch_alias_reference_resolution.js
 import ts9 from "typescript";
 var patchedReferencedAliasesSymbol = Symbol("patchedReferencedAliases");
@@ -1746,7 +1791,8 @@ function loadIsReferencedAliasDeclarationPatch(context) {
   }
   const referencedAliases = /* @__PURE__ */ new Set();
   emitResolver.isReferencedAliasDeclaration = function(node, ...args) {
-    if (isAliasImportDeclaration(node) && referencedAliases.has(node)) {
+    const original = ts9.getOriginalNode(node);
+    if (isAliasImportDeclaration(original) && referencedAliases.has(original)) {
       return true;
     }
     return originalIsReferencedAliasDeclaration.call(emitResolver, node, ...args);
@@ -1765,44 +1811,81 @@ function throwIncompatibleTransformationContextError() {
 
 // packages/compiler-cli/src/ngtsc/imports/src/default.js
 var DefaultImportDeclaration = Symbol("DefaultImportDeclaration");
+var ReusedAliasImportDeclaration = Symbol("ReusedAliasImportDeclaration");
 function attachDefaultImportDeclaration(expr, importDecl) {
   expr[DefaultImportDeclaration] = importDecl;
 }
 function getDefaultImportDeclaration(expr) {
   return expr[DefaultImportDeclaration] ?? null;
 }
+function attachAliasImportDeclaration(expr, aliasDecl) {
+  expr[ReusedAliasImportDeclaration] = aliasDecl;
+}
+function getAliasImportDeclaration(expr) {
+  return expr[ReusedAliasImportDeclaration] ?? null;
+}
 var DefaultImportTracker = class {
   /**
-   * A `Map` which tracks the `Set` of `ts.ImportClause`s for default imports that were used in
-   * a given file name.
+   * A `Map` which tracks the `Set` of import bindings that generated code refers to in a given
+   * file name.
    */
   sourceFileToUsedImports = /* @__PURE__ */ new Map();
   recordUsedImport(importDecl) {
     if (importDecl.importClause) {
-      const sf = getSourceFile(importDecl);
-      if (!this.sourceFileToUsedImports.has(sf.fileName)) {
-        this.sourceFileToUsedImports.set(sf.fileName, /* @__PURE__ */ new Set());
-      }
-      this.sourceFileToUsedImports.get(sf.fileName).add(importDecl.importClause);
+      this.recordUsedAlias(importDecl.importClause);
     }
   }
+  recordUsedAlias(aliasDecl) {
+    const sf = getSourceFile(aliasDecl);
+    if (!this.sourceFileToUsedImports.has(sf.fileName)) {
+      this.sourceFileToUsedImports.set(sf.fileName, /* @__PURE__ */ new Set());
+    }
+    this.sourceFileToUsedImports.get(sf.fileName).add(aliasDecl);
+  }
   /**
-   * Get a `ts.TransformerFactory` which will preserve default imports that were previously marked
-   * as used.
+   * Narrows `importDecl` down to the bindings that generated code refers to, or returns `null` if
+   * none of its bindings were reused.
+   */
+  filterUsedImport(importDecl) {
+    const original = ts10.getOriginalNode(importDecl, ts10.isImportDeclaration);
+    const used = this.sourceFileToUsedImports.get(getSourceFile(original).fileName);
+    const clause = importDecl.importClause;
+    if (used === void 0 || clause === void 0) {
+      return null;
+    }
+    const name = used.has(ts10.getOriginalNode(clause, ts10.isImportClause)) ? clause.name : void 0;
+    let namedBindings = clause.namedBindings;
+    if (namedBindings !== void 0 && ts10.isNamespaceImport(namedBindings)) {
+      if (!used.has(ts10.getOriginalNode(namedBindings, ts10.isNamespaceImport))) {
+        namedBindings = void 0;
+      }
+    } else if (namedBindings !== void 0) {
+      const elements = namedBindings.elements.filter((el) => used.has(ts10.getOriginalNode(el, ts10.isImportSpecifier)));
+      namedBindings = elements.length > 0 ? ts10.factory.updateNamedImports(namedBindings, elements) : void 0;
+    }
+    if (name === void 0 && namedBindings === void 0) {
+      return null;
+    }
+    return ts10.factory.updateImportDeclaration(importDecl, importDecl.modifiers, ts10.factory.updateImportClause(clause, clause.phaseModifier, name, namedBindings), importDecl.moduleSpecifier, importDecl.attributes);
+  }
+  /**
+   * Get a `ts.TransformerFactory` which will preserve the imports that were previously marked as
+   * used.
    *
-   * This transformer must run after any other transformers which call `recordUsedImport`.
+   * This transformer must run after any other transformers which call `recordUsedImport` or
+   * `recordUsedAlias`.
    */
   importPreservingTransformer() {
     return (context) => {
-      let clausesToPreserve = null;
+      let aliasesToPreserve = null;
       return (sourceFile) => {
-        const clausesForFile = this.sourceFileToUsedImports.get(sourceFile.fileName);
-        if (clausesForFile !== void 0) {
-          for (const clause of clausesForFile) {
-            if (clausesToPreserve === null) {
-              clausesToPreserve = loadIsReferencedAliasDeclarationPatch(context);
+        const used = this.sourceFileToUsedImports.get(sourceFile.fileName);
+        if (used !== void 0) {
+          for (const alias of used) {
+            if (aliasesToPreserve === null) {
+              aliasesToPreserve = loadIsReferencedAliasDeclarationPatch(context);
             }
-            clausesToPreserve?.add(clause);
+            aliasesToPreserve?.add(alias);
           }
         }
         return sourceFile;
@@ -1812,7 +1895,7 @@ var DefaultImportTracker = class {
 };
 
 // packages/compiler-cli/src/ngtsc/imports/src/deferred_symbol_tracker.js
-import ts10 from "typescript";
+import ts11 from "typescript";
 var AssumeEager = "AssumeEager";
 var DeferredSymbolTracker = class {
   typeChecker;
@@ -1842,12 +1925,12 @@ var DeferredSymbolTracker = class {
     if (importDecl.importClause === void 0) {
       throw new Error(`Provided import declaration doesn't have any symbols.`);
     }
-    if (importDecl.importClause.phaseModifier === ts10.SyntaxKind.TypeKeyword) {
+    if (importDecl.importClause.phaseModifier === ts11.SyntaxKind.TypeKeyword) {
       return symbolMap;
     }
     if (importDecl.importClause.namedBindings !== void 0) {
       const bindings = importDecl.importClause.namedBindings;
-      if (ts10.isNamedImports(bindings)) {
+      if (ts11.isNamedImports(bindings)) {
         for (const element of bindings.elements) {
           if (!element.isTypeOnly) {
             symbolMap.set(element.name.text, AssumeEager);
@@ -1940,10 +2023,10 @@ var DeferredSymbolTracker = class {
   lookupIdentifiersInSourceFile(name, importDecl) {
     const results = /* @__PURE__ */ new Set();
     const visit = (node) => {
-      if (node === importDecl || ts10.isTypeNode(node) && !isClassExtendsClause(node)) {
+      if (node === importDecl || ts11.isTypeNode(node) && !isClassExtendsClause(node)) {
         return;
       }
-      if (ts10.isIdentifier(node) && node.text === name) {
+      if (ts11.isIdentifier(node) && node.text === name) {
         const sym = this.typeChecker.getSymbolAtLocation(node);
         if (sym === void 0) {
           return;
@@ -1958,26 +2041,26 @@ var DeferredSymbolTracker = class {
         }
         results.add(node);
       }
-      ts10.forEachChild(node, visit);
+      ts11.forEachChild(node, visit);
     };
     visit(importDecl.getSourceFile());
     return results;
   }
 };
 function isClassExtendsClause(node) {
-  if (!ts10.isExpressionWithTypeArguments(node)) {
+  if (!ts11.isExpressionWithTypeArguments(node)) {
     return false;
   }
   const heritageClause = node.parent;
-  if (heritageClause === void 0 || !ts10.isHeritageClause(heritageClause) || heritageClause.token !== ts10.SyntaxKind.ExtendsKeyword) {
+  if (heritageClause === void 0 || !ts11.isHeritageClause(heritageClause) || heritageClause.token !== ts11.SyntaxKind.ExtendsKeyword) {
     return false;
   }
   const parent = heritageClause.parent;
-  return parent !== void 0 && (ts10.isClassDeclaration(parent) || ts10.isClassExpression(parent));
+  return parent !== void 0 && (ts11.isClassDeclaration(parent) || ts11.isClassExpression(parent));
 }
 
 // packages/compiler-cli/src/ngtsc/imports/src/local_compilation_extra_imports_tracker.js
-import ts11 from "typescript";
+import ts12 from "typescript";
 var LocalCompilationExtraImportsTracker = class {
   typeChecker;
   localImportsMap = /* @__PURE__ */ new Map();
@@ -2020,9 +2103,9 @@ var LocalCompilationExtraImportsTracker = class {
    */
   addGlobalImportFromIdentifier(node) {
     let identifier = null;
-    if (ts11.isIdentifier(node)) {
+    if (ts12.isIdentifier(node)) {
       identifier = node;
-    } else if (ts11.isPropertyAccessExpression(node) && ts11.isIdentifier(node.expression)) {
+    } else if (ts12.isPropertyAccessExpression(node) && ts12.isIdentifier(node.expression)) {
       identifier = node.expression;
     }
     if (identifier === null) {
@@ -2225,7 +2308,7 @@ var DynamicValue = class _DynamicValue {
 };
 
 // packages/compiler-cli/src/ngtsc/partial_evaluator/src/interpreter.js
-import ts12 from "typescript";
+import ts13 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/partial_evaluator/src/result.js
 var ResolvedModule = class {
@@ -2337,34 +2420,34 @@ var StaticInterpreter = class {
   checker;
   dependencyTracker;
   BINARY_OPERATORS = /* @__PURE__ */ new Map([
-    [ts12.SyntaxKind.PlusToken, literalBinaryOp((a, b) => a + b)],
-    [ts12.SyntaxKind.MinusToken, literalBinaryOp((a, b) => a - b)],
-    [ts12.SyntaxKind.AsteriskToken, literalBinaryOp((a, b) => a * b)],
-    [ts12.SyntaxKind.SlashToken, literalBinaryOp((a, b) => a / b)],
-    [ts12.SyntaxKind.PercentToken, literalBinaryOp((a, b) => a % b)],
-    [ts12.SyntaxKind.AmpersandToken, literalBinaryOp((a, b) => a & b)],
-    [ts12.SyntaxKind.BarToken, literalBinaryOp((a, b) => a | b)],
-    [ts12.SyntaxKind.CaretToken, literalBinaryOp((a, b) => a ^ b)],
-    [ts12.SyntaxKind.LessThanToken, literalBinaryOp((a, b) => a < b)],
-    [ts12.SyntaxKind.LessThanEqualsToken, literalBinaryOp((a, b) => a <= b)],
-    [ts12.SyntaxKind.GreaterThanToken, literalBinaryOp((a, b) => a > b)],
-    [ts12.SyntaxKind.GreaterThanEqualsToken, literalBinaryOp((a, b) => a >= b)],
-    [ts12.SyntaxKind.EqualsEqualsToken, literalBinaryOp((a, b) => a == b)],
-    [ts12.SyntaxKind.EqualsEqualsEqualsToken, literalBinaryOp((a, b) => a === b)],
-    [ts12.SyntaxKind.ExclamationEqualsToken, literalBinaryOp((a, b) => a != b)],
-    [ts12.SyntaxKind.ExclamationEqualsEqualsToken, literalBinaryOp((a, b) => a !== b)],
-    [ts12.SyntaxKind.LessThanLessThanToken, literalBinaryOp((a, b) => a << b)],
-    [ts12.SyntaxKind.GreaterThanGreaterThanToken, literalBinaryOp((a, b) => a >> b)],
-    [ts12.SyntaxKind.GreaterThanGreaterThanGreaterThanToken, literalBinaryOp((a, b) => a >>> b)],
-    [ts12.SyntaxKind.AsteriskAsteriskToken, literalBinaryOp((a, b) => Math.pow(a, b))],
-    [ts12.SyntaxKind.AmpersandAmpersandToken, referenceBinaryOp((a, b) => a && b)],
-    [ts12.SyntaxKind.BarBarToken, referenceBinaryOp((a, b) => a || b)]
+    [ts13.SyntaxKind.PlusToken, literalBinaryOp((a, b) => a + b)],
+    [ts13.SyntaxKind.MinusToken, literalBinaryOp((a, b) => a - b)],
+    [ts13.SyntaxKind.AsteriskToken, literalBinaryOp((a, b) => a * b)],
+    [ts13.SyntaxKind.SlashToken, literalBinaryOp((a, b) => a / b)],
+    [ts13.SyntaxKind.PercentToken, literalBinaryOp((a, b) => a % b)],
+    [ts13.SyntaxKind.AmpersandToken, literalBinaryOp((a, b) => a & b)],
+    [ts13.SyntaxKind.BarToken, literalBinaryOp((a, b) => a | b)],
+    [ts13.SyntaxKind.CaretToken, literalBinaryOp((a, b) => a ^ b)],
+    [ts13.SyntaxKind.LessThanToken, literalBinaryOp((a, b) => a < b)],
+    [ts13.SyntaxKind.LessThanEqualsToken, literalBinaryOp((a, b) => a <= b)],
+    [ts13.SyntaxKind.GreaterThanToken, literalBinaryOp((a, b) => a > b)],
+    [ts13.SyntaxKind.GreaterThanEqualsToken, literalBinaryOp((a, b) => a >= b)],
+    [ts13.SyntaxKind.EqualsEqualsToken, literalBinaryOp((a, b) => a == b)],
+    [ts13.SyntaxKind.EqualsEqualsEqualsToken, literalBinaryOp((a, b) => a === b)],
+    [ts13.SyntaxKind.ExclamationEqualsToken, literalBinaryOp((a, b) => a != b)],
+    [ts13.SyntaxKind.ExclamationEqualsEqualsToken, literalBinaryOp((a, b) => a !== b)],
+    [ts13.SyntaxKind.LessThanLessThanToken, literalBinaryOp((a, b) => a << b)],
+    [ts13.SyntaxKind.GreaterThanGreaterThanToken, literalBinaryOp((a, b) => a >> b)],
+    [ts13.SyntaxKind.GreaterThanGreaterThanGreaterThanToken, literalBinaryOp((a, b) => a >>> b)],
+    [ts13.SyntaxKind.AsteriskAsteriskToken, literalBinaryOp((a, b) => Math.pow(a, b))],
+    [ts13.SyntaxKind.AmpersandAmpersandToken, referenceBinaryOp((a, b) => a && b)],
+    [ts13.SyntaxKind.BarBarToken, referenceBinaryOp((a, b) => a || b)]
   ]);
   UNARY_OPERATORS = /* @__PURE__ */ new Map([
-    [ts12.SyntaxKind.TildeToken, (a) => ~a],
-    [ts12.SyntaxKind.MinusToken, (a) => -a],
-    [ts12.SyntaxKind.PlusToken, (a) => +a],
-    [ts12.SyntaxKind.ExclamationToken, (a) => !a]
+    [ts13.SyntaxKind.TildeToken, (a) => ~a],
+    [ts13.SyntaxKind.MinusToken, (a) => -a],
+    [ts13.SyntaxKind.PlusToken, (a) => +a],
+    [ts13.SyntaxKind.ExclamationToken, (a) => !a]
   ]);
   constructor(host, checker, dependencyTracker) {
     this.host = host;
@@ -2376,43 +2459,43 @@ var StaticInterpreter = class {
   }
   visitExpression(node, context) {
     let result;
-    if (node.kind === ts12.SyntaxKind.TrueKeyword) {
+    if (node.kind === ts13.SyntaxKind.TrueKeyword) {
       return true;
-    } else if (node.kind === ts12.SyntaxKind.FalseKeyword) {
+    } else if (node.kind === ts13.SyntaxKind.FalseKeyword) {
       return false;
-    } else if (node.kind === ts12.SyntaxKind.NullKeyword) {
+    } else if (node.kind === ts13.SyntaxKind.NullKeyword) {
       return null;
-    } else if (ts12.isStringLiteral(node)) {
+    } else if (ts13.isStringLiteral(node)) {
       return node.text;
-    } else if (ts12.isNoSubstitutionTemplateLiteral(node)) {
+    } else if (ts13.isNoSubstitutionTemplateLiteral(node)) {
       return node.text;
-    } else if (ts12.isTemplateExpression(node)) {
+    } else if (ts13.isTemplateExpression(node)) {
       result = this.visitTemplateExpression(node, context);
-    } else if (ts12.isNumericLiteral(node)) {
+    } else if (ts13.isNumericLiteral(node)) {
       return parseFloat(node.text);
-    } else if (ts12.isObjectLiteralExpression(node)) {
+    } else if (ts13.isObjectLiteralExpression(node)) {
       result = this.visitObjectLiteralExpression(node, context);
-    } else if (ts12.isIdentifier(node)) {
+    } else if (ts13.isIdentifier(node)) {
       result = this.visitIdentifier(node, context);
-    } else if (ts12.isPropertyAccessExpression(node)) {
+    } else if (ts13.isPropertyAccessExpression(node)) {
       result = this.visitPropertyAccessExpression(node, context);
-    } else if (ts12.isCallExpression(node)) {
+    } else if (ts13.isCallExpression(node)) {
       result = this.visitCallExpression(node, context);
-    } else if (ts12.isConditionalExpression(node)) {
+    } else if (ts13.isConditionalExpression(node)) {
       result = this.visitConditionalExpression(node, context);
-    } else if (ts12.isPrefixUnaryExpression(node)) {
+    } else if (ts13.isPrefixUnaryExpression(node)) {
       result = this.visitPrefixUnaryExpression(node, context);
-    } else if (ts12.isBinaryExpression(node)) {
+    } else if (ts13.isBinaryExpression(node)) {
       result = this.visitBinaryExpression(node, context);
-    } else if (ts12.isArrayLiteralExpression(node)) {
+    } else if (ts13.isArrayLiteralExpression(node)) {
       result = this.visitArrayLiteralExpression(node, context);
-    } else if (ts12.isParenthesizedExpression(node)) {
+    } else if (ts13.isParenthesizedExpression(node)) {
       result = this.visitParenthesizedExpression(node, context);
-    } else if (ts12.isElementAccessExpression(node)) {
+    } else if (ts13.isElementAccessExpression(node)) {
       result = this.visitElementAccessExpression(node, context);
-    } else if (ts12.isAsExpression(node)) {
+    } else if (ts13.isAsExpression(node)) {
       result = this.visitExpression(node.expression, context);
-    } else if (ts12.isNonNullExpression(node)) {
+    } else if (ts13.isNonNullExpression(node)) {
       result = this.visitExpression(node.expression, context);
     } else if (this.host.isClass(node)) {
       result = this.visitDeclaration(node, context);
@@ -2428,7 +2511,7 @@ var StaticInterpreter = class {
     const array = [];
     for (let i = 0; i < node.elements.length; i++) {
       const element = node.elements[i];
-      if (ts12.isSpreadElement(element)) {
+      if (ts13.isSpreadElement(element)) {
         array.push(...this.visitSpreadElement(element, context));
       } else {
         array.push(this.visitExpression(element, context));
@@ -2440,20 +2523,20 @@ var StaticInterpreter = class {
     const map = /* @__PURE__ */ new Map();
     for (let i = 0; i < node.properties.length; i++) {
       const property = node.properties[i];
-      if (ts12.isPropertyAssignment(property)) {
+      if (ts13.isPropertyAssignment(property)) {
         const name = this.stringNameFromPropertyName(property.name, context);
         if (name === void 0) {
           return DynamicValue.fromDynamicInput(node, DynamicValue.fromDynamicString(property.name));
         }
         map.set(name, this.visitExpression(property.initializer, context));
-      } else if (ts12.isShorthandPropertyAssignment(property)) {
+      } else if (ts13.isShorthandPropertyAssignment(property)) {
         const symbol = this.checker.getShorthandAssignmentValueSymbol(property);
         if (symbol === void 0 || symbol.valueDeclaration === void 0) {
           map.set(property.name.text, DynamicValue.fromUnknown(property));
         } else {
           map.set(property.name.text, this.visitDeclaration(symbol.valueDeclaration, context));
         }
-      } else if (ts12.isSpreadAssignment(property)) {
+      } else if (ts13.isSpreadAssignment(property)) {
         const spread = this.visitExpression(property.expression, context);
         if (spread instanceof DynamicValue) {
           return DynamicValue.fromDynamicInput(node, spread);
@@ -2485,7 +2568,7 @@ var StaticInterpreter = class {
   visitIdentifier(node, context) {
     const decl = this.host.getDeclarationOfIdentifier(node);
     if (decl === null) {
-      if (ts12.identifierToKeywordKind(node) === ts12.SyntaxKind.UndefinedKeyword) {
+      if (ts13.identifierToKeywordKind(node) === ts13.SyntaxKind.UndefinedKeyword) {
         return void 0;
       } else {
         if (this.dependencyTracker !== null && this.host.getImportOfIdentifier(node) !== null) {
@@ -2511,17 +2594,17 @@ var StaticInterpreter = class {
     }
     if (this.host.isClass(node)) {
       return this.getReference(node, context);
-    } else if (ts12.isVariableDeclaration(node)) {
+    } else if (ts13.isVariableDeclaration(node)) {
       return this.visitVariableDeclaration(node, context);
-    } else if (ts12.isParameter(node) && context.scope.has(node)) {
+    } else if (ts13.isParameter(node) && context.scope.has(node)) {
       return context.scope.get(node);
-    } else if (ts12.isExportAssignment(node)) {
+    } else if (ts13.isExportAssignment(node)) {
       return this.visitExpression(node.expression, context);
-    } else if (ts12.isEnumDeclaration(node)) {
+    } else if (ts13.isEnumDeclaration(node)) {
       return this.visitEnumDeclaration(node, context);
-    } else if (ts12.isSourceFile(node)) {
+    } else if (ts13.isSourceFile(node)) {
       return this.visitSourceFile(node, context);
-    } else if (ts12.isBindingElement(node)) {
+    } else if (ts13.isBindingElement(node)) {
       return this.visitBindingElement(node, context);
     } else {
       return this.getReference(node, context);
@@ -2575,7 +2658,11 @@ var StaticInterpreter = class {
     if (lhs instanceof DynamicValue) {
       return DynamicValue.fromDynamicInput(node, lhs);
     }
-    return this.accessHelper(node, lhs, rhs, context);
+    const result = this.accessHelper(node, lhs, rhs, context);
+    if (lhs instanceof ResolvedModule && result instanceof Reference && !result.synthetic && ts13.isIdentifier(node.expression) && this.checker.getSymbolAtLocation(node.expression)?.declarations?.some(ts13.isNamespaceImport)) {
+      result.addExpression(node);
+    }
+    return result;
   }
   visitSourceFile(node, context) {
     const declarations = this.host.getExportsOfModule(node);
@@ -2695,7 +2782,7 @@ var StaticInterpreter = class {
   visitFunctionBody(node, fn, context) {
     if (fn.body === null) {
       return DynamicValue.fromUnknown(node);
-    } else if (fn.body.length !== 1 || !ts12.isReturnStatement(fn.body[0])) {
+    } else if (fn.body.length !== 1 || !ts13.isReturnStatement(fn.body[0])) {
       return DynamicValue.fromComplexFunctionCall(node, fn);
     }
     const ret = fn.body[0];
@@ -2766,7 +2853,7 @@ var StaticInterpreter = class {
   evaluateFunctionArguments(node, context) {
     const args = [];
     for (const arg of node.arguments) {
-      if (ts12.isSpreadElement(arg)) {
+      if (ts13.isSpreadElement(arg)) {
         args.push(...this.visitSpreadElement(arg, context));
       } else {
         args.push(this.visitExpression(arg, context));
@@ -2787,23 +2874,23 @@ var StaticInterpreter = class {
   visitBindingElement(node, context) {
     const path = [];
     let closestDeclaration = node;
-    while (ts12.isBindingElement(closestDeclaration) || ts12.isArrayBindingPattern(closestDeclaration) || ts12.isObjectBindingPattern(closestDeclaration)) {
-      if (ts12.isBindingElement(closestDeclaration)) {
+    while (ts13.isBindingElement(closestDeclaration) || ts13.isArrayBindingPattern(closestDeclaration) || ts13.isObjectBindingPattern(closestDeclaration)) {
+      if (ts13.isBindingElement(closestDeclaration)) {
         path.unshift(closestDeclaration);
       }
       closestDeclaration = closestDeclaration.parent;
     }
-    if (!ts12.isVariableDeclaration(closestDeclaration) || closestDeclaration.initializer === void 0) {
+    if (!ts13.isVariableDeclaration(closestDeclaration) || closestDeclaration.initializer === void 0) {
       return DynamicValue.fromUnknown(node);
     }
     let value = this.visit(closestDeclaration.initializer, context);
     for (const element of path) {
       let key;
-      if (ts12.isArrayBindingPattern(element.parent)) {
+      if (ts13.isArrayBindingPattern(element.parent)) {
         key = element.parent.elements.indexOf(element);
       } else {
         const name = element.propertyName || element.name;
-        if (ts12.isIdentifier(name)) {
+        if (ts13.isIdentifier(name)) {
           key = name.text;
         } else {
           return DynamicValue.fromUnknown(element);
@@ -2817,9 +2904,9 @@ var StaticInterpreter = class {
     return value;
   }
   stringNameFromPropertyName(node, context) {
-    if (ts12.isIdentifier(node) || ts12.isStringLiteral(node) || ts12.isNumericLiteral(node)) {
+    if (ts13.isIdentifier(node) || ts13.isStringLiteral(node) || ts13.isNumericLiteral(node)) {
       return node.text;
-    } else if (ts12.isComputedPropertyName(node)) {
+    } else if (ts13.isComputedPropertyName(node)) {
       const literal2 = this.visitExpression(node.expression, context);
       return typeof literal2 === "string" ? literal2 : void 0;
     } else {
@@ -2830,23 +2917,23 @@ var StaticInterpreter = class {
     return new Reference(node, owningModule(context));
   }
   visitType(node, context) {
-    if (ts12.isLiteralTypeNode(node)) {
+    if (ts13.isLiteralTypeNode(node)) {
       return this.visitExpression(node.literal, context);
-    } else if (ts12.isTupleTypeNode(node)) {
+    } else if (ts13.isTupleTypeNode(node)) {
       return this.visitTupleType(node, context);
-    } else if (ts12.isNamedTupleMember(node)) {
+    } else if (ts13.isNamedTupleMember(node)) {
       return this.visitType(node.type, context);
-    } else if (ts12.isTypeOperatorNode(node) && node.operator === ts12.SyntaxKind.ReadonlyKeyword) {
+    } else if (ts13.isTypeOperatorNode(node) && node.operator === ts13.SyntaxKind.ReadonlyKeyword) {
       return this.visitType(node.type, context);
-    } else if (ts12.isParenthesizedTypeNode(node)) {
+    } else if (ts13.isParenthesizedTypeNode(node)) {
       return this.visitType(node.type, context);
-    } else if (ts12.isIntersectionTypeNode(node)) {
+    } else if (ts13.isIntersectionTypeNode(node)) {
       return this.visitIntersectionType(node, context);
-    } else if (ts12.isTypeQueryNode(node)) {
+    } else if (ts13.isTypeQueryNode(node)) {
       return this.visitTypeQuery(node, context);
-    } else if (ts12.isTypeReferenceNode(node)) {
+    } else if (ts13.isTypeReferenceNode(node)) {
       return this.visitTypeReference(node, context);
-    } else if (ts12.isImportTypeNode(node)) {
+    } else if (ts13.isImportTypeNode(node)) {
       return this.visitImportType(node, context);
     }
     return DynamicValue.fromDynamicType(node);
@@ -2854,7 +2941,7 @@ var StaticInterpreter = class {
   visitIntersectionType(node, context) {
     for (const member of node.types) {
       const result = this.visitType(member, context);
-      if (!(result instanceof DynamicValue) && !(result instanceof Reference && ts12.isVariableDeclaration(result.node))) {
+      if (!(result instanceof DynamicValue) && !(result instanceof Reference && ts13.isVariableDeclaration(result.node))) {
         return result;
       }
     }
@@ -2868,8 +2955,8 @@ var StaticInterpreter = class {
     return res;
   }
   visitTypeQuery(node, context) {
-    const exprName = ts12.isQualifiedName(node.exprName) ? node.exprName.right : node.exprName;
-    if (!ts12.isIdentifier(exprName)) {
+    const exprName = ts13.isQualifiedName(node.exprName) ? node.exprName.right : node.exprName;
+    if (!ts13.isIdentifier(exprName)) {
       return DynamicValue.fromUnknown(node);
     }
     const decl = this.host.getDeclarationOfIdentifier(exprName);
@@ -2883,8 +2970,8 @@ var StaticInterpreter = class {
     if (node.qualifier === void 0) {
       return DynamicValue.fromDynamicType(node);
     }
-    const name = ts12.isQualifiedName(node.qualifier) ? node.qualifier.right : node.qualifier;
-    if (!ts12.isIdentifier(name)) {
+    const name = ts13.isQualifiedName(node.qualifier) ? node.qualifier.right : node.qualifier;
+    if (!ts13.isIdentifier(name)) {
       return DynamicValue.fromUnknown(node);
     }
     const decl = this.host.getDeclarationOfIdentifier(name);
@@ -2892,7 +2979,7 @@ var StaticInterpreter = class {
       return DynamicValue.fromUnknownIdentifier(name);
     }
     let declContext = { ...context, ...joinModuleContext(context, node, decl) };
-    if (declContext.absoluteModuleName === context.absoluteModuleName && ts12.isLiteralTypeNode(node.argument) && ts12.isStringLiteral(node.argument.literal) && !node.argument.literal.text.startsWith(".")) {
+    if (declContext.absoluteModuleName === context.absoluteModuleName && ts13.isLiteralTypeNode(node.argument) && ts13.isStringLiteral(node.argument.literal) && !node.argument.literal.text.startsWith(".")) {
       declContext = {
         ...declContext,
         absoluteModuleName: node.argument.literal.text,
@@ -2902,15 +2989,15 @@ var StaticInterpreter = class {
     return this.visitDeclaration(decl.node, declContext);
   }
   visitTypeReference(node, context) {
-    const typeName = ts12.isQualifiedName(node.typeName) ? node.typeName.right : node.typeName;
-    if (!ts12.isIdentifier(typeName)) {
+    const typeName = ts13.isQualifiedName(node.typeName) ? node.typeName.right : node.typeName;
+    if (!ts13.isIdentifier(typeName)) {
       return DynamicValue.fromUnknown(node);
     }
     if (typeName.text === "ReturnType" && node.typeArguments !== void 0 && node.typeArguments.length === 1) {
       const fn = this.visitType(node.typeArguments[0], context);
       if (fn instanceof Reference) {
         const decl2 = fn.node;
-        if (ts12.isFunctionDeclaration(decl2) || ts12.isMethodDeclaration(decl2) || ts12.isMethodSignature(decl2)) {
+        if (ts13.isFunctionDeclaration(decl2) || ts13.isMethodDeclaration(decl2) || ts13.isMethodSignature(decl2)) {
           if (decl2.type !== void 0 && context.foreignTypeResolver !== void 0) {
             const moduleType = context.foreignTypeResolver(decl2.type);
             if (moduleType !== null) {
@@ -2931,7 +3018,7 @@ var StaticInterpreter = class {
   }
 };
 function isFunctionOrMethodReference(ref) {
-  return ts12.isFunctionDeclaration(ref.node) || ts12.isMethodDeclaration(ref.node) || ts12.isFunctionExpression(ref.node);
+  return ts13.isFunctionDeclaration(ref.node) || ts13.isMethodDeclaration(ref.node) || ts13.isFunctionExpression(ref.node);
 }
 function literal(value, reject) {
   if (value instanceof EnumValue) {
@@ -2943,16 +3030,16 @@ function literal(value, reject) {
   return reject(value);
 }
 function isVariableDeclarationDeclared(node) {
-  if (node.parent === void 0 || !ts12.isVariableDeclarationList(node.parent)) {
+  if (node.parent === void 0 || !ts13.isVariableDeclarationList(node.parent)) {
     return false;
   }
   const declList = node.parent;
-  if (declList.parent === void 0 || !ts12.isVariableStatement(declList.parent)) {
+  if (declList.parent === void 0 || !ts13.isVariableStatement(declList.parent)) {
     return false;
   }
   const varStmt = declList.parent;
-  const modifiers = ts12.getModifiers(varStmt);
-  return modifiers !== void 0 && modifiers.some((mod) => mod.kind === ts12.SyntaxKind.DeclareKeyword);
+  const modifiers = ts13.getModifiers(varStmt);
+  return modifiers !== void 0 && modifiers.some((mod) => mod.kind === ts13.SyntaxKind.DeclareKeyword);
 }
 var EMPTY = {};
 function joinModuleContext(existing, node, decl) {
@@ -3024,7 +3111,7 @@ var PartialEvaluator = class {
 };
 
 // packages/compiler-cli/src/ngtsc/partial_evaluator/src/diagnostics.js
-import ts13 from "typescript";
+import ts14 from "typescript";
 function describeResolvedType(value, maxDepth = 1) {
   if (value === null) {
     return "null";
@@ -3139,21 +3226,21 @@ function getContainerNode(node) {
   let currentNode = node;
   while (currentNode !== void 0) {
     switch (currentNode.kind) {
-      case ts13.SyntaxKind.ExpressionStatement:
-      case ts13.SyntaxKind.VariableStatement:
-      case ts13.SyntaxKind.ReturnStatement:
-      case ts13.SyntaxKind.IfStatement:
-      case ts13.SyntaxKind.SwitchStatement:
-      case ts13.SyntaxKind.DoStatement:
-      case ts13.SyntaxKind.WhileStatement:
-      case ts13.SyntaxKind.ForStatement:
-      case ts13.SyntaxKind.ForInStatement:
-      case ts13.SyntaxKind.ForOfStatement:
-      case ts13.SyntaxKind.ContinueStatement:
-      case ts13.SyntaxKind.BreakStatement:
-      case ts13.SyntaxKind.ThrowStatement:
-      case ts13.SyntaxKind.ObjectBindingPattern:
-      case ts13.SyntaxKind.ArrayBindingPattern:
+      case ts14.SyntaxKind.ExpressionStatement:
+      case ts14.SyntaxKind.VariableStatement:
+      case ts14.SyntaxKind.ReturnStatement:
+      case ts14.SyntaxKind.IfStatement:
+      case ts14.SyntaxKind.SwitchStatement:
+      case ts14.SyntaxKind.DoStatement:
+      case ts14.SyntaxKind.WhileStatement:
+      case ts14.SyntaxKind.ForStatement:
+      case ts14.SyntaxKind.ForInStatement:
+      case ts14.SyntaxKind.ForOfStatement:
+      case ts14.SyntaxKind.ContinueStatement:
+      case ts14.SyntaxKind.BreakStatement:
+      case ts14.SyntaxKind.ThrowStatement:
+      case ts14.SyntaxKind.ObjectBindingPattern:
+      case ts14.SyntaxKind.ArrayBindingPattern:
         return currentNode;
     }
     currentNode = currentNode.parent;
@@ -3163,10 +3250,10 @@ function getContainerNode(node) {
 
 // packages/compiler-cli/src/ngtsc/metadata/src/dts.js
 import { ClassPropertyMapping, MatchSource } from "@angular/compiler";
-import ts15 from "typescript";
+import ts16 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/metadata/src/util.js
-import ts14 from "typescript";
+import ts15 from "typescript";
 import { SelectorlessMatcher } from "@angular/compiler";
 function extraReferenceFromTypeQuery(checker, typeNode, origin, bestGuessOwningModule) {
   const type = typeNode.exprName;
@@ -3194,31 +3281,31 @@ function extraReferenceFromTypeQuery(checker, typeNode, origin, bestGuessOwningM
   return new Reference(node, bestGuessOwningModule);
 }
 function readBooleanType(type) {
-  if (!ts14.isLiteralTypeNode(type)) {
+  if (!ts15.isLiteralTypeNode(type)) {
     return null;
   }
   switch (type.literal.kind) {
-    case ts14.SyntaxKind.TrueKeyword:
+    case ts15.SyntaxKind.TrueKeyword:
       return true;
-    case ts14.SyntaxKind.FalseKeyword:
+    case ts15.SyntaxKind.FalseKeyword:
       return false;
     default:
       return null;
   }
 }
 function readStringType(type) {
-  if (!ts14.isLiteralTypeNode(type) || !ts14.isStringLiteral(type.literal)) {
+  if (!ts15.isLiteralTypeNode(type) || !ts15.isStringLiteral(type.literal)) {
     return null;
   }
   return type.literal.text;
 }
 function readMapType(type, valueTransform) {
-  if (!ts14.isTypeLiteralNode(type)) {
+  if (!ts15.isTypeLiteralNode(type)) {
     return {};
   }
   const obj = {};
   type.members.forEach((member) => {
-    if (!ts14.isPropertySignature(member) || member.type === void 0 || member.name === void 0 || !ts14.isStringLiteral(member.name) && !ts14.isIdentifier(member.name)) {
+    if (!ts15.isPropertySignature(member) || member.type === void 0 || member.name === void 0 || !ts15.isStringLiteral(member.name) && !ts15.isIdentifier(member.name)) {
       return;
     }
     const value = valueTransform(member.type);
@@ -3229,12 +3316,12 @@ function readMapType(type, valueTransform) {
   return obj;
 }
 function readStringArrayType(type) {
-  if (!ts14.isTupleTypeNode(type)) {
+  if (!ts15.isTupleTypeNode(type)) {
     return [];
   }
   const res = [];
   type.elements.forEach((el) => {
-    if (!ts14.isLiteralTypeNode(el) || !ts14.isStringLiteral(el.literal)) {
+    if (!ts15.isLiteralTypeNode(el) || !ts15.isStringLiteral(el.literal)) {
       return;
     }
     res.push(el.literal.text);
@@ -3273,7 +3360,7 @@ function extractDirectiveTypeCheckMeta(node, inputs, reflector) {
     if (isRestricted(field.node)) {
       restrictedInputFields.add(classPropertyName);
     }
-    if (field.nameNode !== null && ts14.isStringLiteral(field.nameNode)) {
+    if (field.nameNode !== null && ts15.isStringLiteral(field.nameNode)) {
       stringLiteralInputFields.add(classPropertyName);
     }
     if (transform !== null) {
@@ -3293,9 +3380,9 @@ function extractDirectiveTypeCheckMeta(node, inputs, reflector) {
   };
 }
 function isRestricted(node) {
-  const modifiers = ts14.canHaveModifiers(node) ? ts14.getModifiers(node) : void 0;
+  const modifiers = ts15.canHaveModifiers(node) ? ts15.getModifiers(node) : void 0;
   return modifiers !== void 0 && modifiers.some(({ kind }) => {
-    return kind === ts14.SyntaxKind.PrivateKeyword || kind === ts14.SyntaxKind.ProtectedKeyword || kind === ts14.SyntaxKind.ReadonlyKeyword;
+    return kind === ts15.SyntaxKind.PrivateKeyword || kind === ts15.SyntaxKind.ProtectedKeyword || kind === ts15.SyntaxKind.ReadonlyKeyword;
   });
 }
 function extractTemplateGuard(member) {
@@ -3305,7 +3392,7 @@ function extractTemplateGuard(member) {
   const inputName = afterUnderscore(member.name);
   if (member.kind === ClassMemberKind.Property) {
     let type = null;
-    if (member.type !== null && ts14.isLiteralTypeNode(member.type) && ts14.isStringLiteral(member.type.literal)) {
+    if (member.type !== null && ts15.isLiteralTypeNode(member.type) && ts15.isStringLiteral(member.type.literal)) {
       type = member.type.literal.text;
     }
     if (type !== "binding") {
@@ -3417,7 +3504,7 @@ var DtsMetadataReader = class {
       return null;
     } else if (
       // Validate that the shape of the ngModuleDef type is correct.
-      ngModuleDef.type === null || !ts15.isTypeReferenceNode(ngModuleDef.type) || ngModuleDef.type.typeArguments === void 0 || ngModuleDef.type.typeArguments.length !== 4
+      ngModuleDef.type === null || !ts16.isTypeReferenceNode(ngModuleDef.type) || ngModuleDef.type.typeArguments === void 0 || ngModuleDef.type.typeArguments.length !== 4
     ) {
       return null;
     }
@@ -3426,7 +3513,7 @@ var DtsMetadataReader = class {
       return moduleWithProvidersTypeArgument(typeNode, this.reflector);
     };
     const evaluateMetadata = (metadataNode) => {
-      return metadataNode.kind === ts15.SyntaxKind.NeverKeyword ? [] : this.evaluator.evaluateType(metadataNode, ref.bestGuessOwningModule, void 0, foreignTypeResolver);
+      return metadataNode.kind === ts16.SyntaxKind.NeverKeyword ? [] : this.evaluator.evaluateType(metadataNode, ref.bestGuessOwningModule, void 0, foreignTypeResolver);
     };
     const declarations = this.extractReferencesFromResolvedValue(evaluateMetadata(declarationMetadata));
     const exports = this.extractReferencesFromResolvedValue(evaluateMetadata(exportMetadata));
@@ -3475,7 +3562,7 @@ var DtsMetadataReader = class {
     const def = this.reflector.getMembersOfClass(clazz).find((field) => field.isStatic && (field.name === "\u0275cmp" || field.name === "\u0275dir"));
     if (def === void 0) {
       return null;
-    } else if (def.type === null || !ts15.isTypeReferenceNode(def.type) || def.type.typeArguments === void 0 || def.type.typeArguments.length < 2) {
+    } else if (def.type === null || !ts16.isTypeReferenceNode(def.type) || def.type.typeArguments === void 0 || def.type.typeArguments.length < 2) {
       return null;
     }
     const isComponent = def.name === "\u0275cmp";
@@ -3538,14 +3625,14 @@ var DtsMetadataReader = class {
     const def = this.reflector.getMembersOfClass(ref.node).find((field) => field.isStatic && field.name === "\u0275pipe");
     if (def === void 0) {
       return null;
-    } else if (def.type === null || !ts15.isTypeReferenceNode(def.type) || def.type.typeArguments === void 0 || def.type.typeArguments.length < 2) {
+    } else if (def.type === null || !ts16.isTypeReferenceNode(def.type) || def.type.typeArguments === void 0 || def.type.typeArguments.length < 2) {
       return null;
     }
     const type = def.type.typeArguments[1];
-    if (!ts15.isLiteralTypeNode(type) || !ts15.isStringLiteral(type.literal) && type.literal.kind !== ts15.SyntaxKind.NullKeyword) {
+    if (!ts16.isLiteralTypeNode(type) || !ts16.isStringLiteral(type.literal) && type.literal.kind !== ts16.SyntaxKind.NullKeyword) {
       return null;
     }
-    const name = ts15.isStringLiteral(type.literal) ? type.literal.text : null;
+    const name = ts16.isStringLiteral(type.literal) ? type.literal.text : null;
     const isStandalone = def.type.typeArguments.length > 2 && (readBooleanType(def.type.typeArguments[2]) ?? false);
     return {
       kind: MetaKind.Pipe,
@@ -3563,9 +3650,9 @@ var DtsMetadataReader = class {
 };
 function readInputsType(type) {
   const inputsMap = {};
-  if (ts15.isTypeLiteralNode(type)) {
+  if (ts16.isTypeLiteralNode(type)) {
     for (const member of type.members) {
-      if (!ts15.isPropertySignature(member) || member.type === void 0 || member.name === void 0 || !ts15.isStringLiteral(member.name) && !ts15.isIdentifier(member.name)) {
+      if (!ts16.isPropertySignature(member) || member.type === void 0 || member.name === void 0 || !ts16.isStringLiteral(member.name) && !ts16.isIdentifier(member.name)) {
         continue;
       }
       const stringValue = readStringType(member.type);
@@ -3602,7 +3689,7 @@ function readInputsType(type) {
   return inputsMap;
 }
 function readHostDirectivesType(checker, type, bestGuessOwningModule) {
-  if (!ts15.isTupleTypeNode(type) || type.elements.length === 0) {
+  if (!ts16.isTupleTypeNode(type) || type.elements.length === 0) {
     return null;
   }
   const result = [];
@@ -3610,7 +3697,7 @@ function readHostDirectivesType(checker, type, bestGuessOwningModule) {
   for (const hostDirectiveType of type.elements) {
     const { directive, inputs, outputs } = readMapType(hostDirectiveType, (type2) => type2);
     if (directive) {
-      if (!ts15.isTypeQueryNode(directive)) {
+      if (!ts16.isTypeQueryNode(directive)) {
         throw new Error(`Expected TypeQueryNode: ${nodeDebugInfo(directive)}`);
       }
       const ref = extraReferenceFromTypeQuery(checker, directive, type, bestGuessOwningModule);
@@ -3629,10 +3716,10 @@ function readHostDirectivesType(checker, type, bestGuessOwningModule) {
   return result.length > 0 ? { result, isIncomplete } : null;
 }
 function moduleWithProvidersTypeArgument(type, host) {
-  if (type === void 0 || !ts15.isTypeReferenceNode(type)) {
+  if (type === void 0 || !ts16.isTypeReferenceNode(type)) {
     return null;
   }
-  const name = ts15.isQualifiedName(type.typeName) ? type.typeName.right : type.typeName;
+  const name = ts16.isQualifiedName(type.typeName) ? type.typeName.right : type.typeName;
   if (name.text !== "ModuleWithProviders") {
     return null;
   }
@@ -3994,10 +4081,10 @@ function resolveOutput(bindingName) {
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/import_manager/import_manager.js
-import ts20 from "typescript";
+import ts21 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/translator/src/import_manager/check_unique_identifier_name.js
-import ts16 from "typescript";
+import ts17 from "typescript";
 function createGenerateUniqueIdentifierHelper() {
   const generatedIdentifiers = /* @__PURE__ */ new Set();
   const isGeneratedIdentifier = (sf, identifierName) => generatedIdentifiers.has(`${sf.fileName}@@${identifierName}`);
@@ -4018,7 +4105,7 @@ function createGenerateUniqueIdentifierHelper() {
       name = `${symbolName}_${counter++}`;
     } while (!isUniqueIdentifier(name));
     markIdentifierAsGenerated(sf, name);
-    return ts16.factory.createUniqueName(name, ts16.GeneratedIdentifierFlags.Optimistic);
+    return ts17.factory.createUniqueName(name, ts17.GeneratedIdentifierFlags.Optimistic);
   };
 }
 var bindingNamesCache = /* @__PURE__ */ new WeakMap();
@@ -4027,37 +4114,37 @@ function getBindingNames(sf) {
   if (names === void 0) {
     names = /* @__PURE__ */ new Set();
     const visit = (node, parent) => {
-      if (ts16.isIdentifier(node)) {
+      if (ts17.isIdentifier(node)) {
         if (!isNonBindingName(node, parent)) {
           names.add(node.text);
         }
-      } else if (!ts16.isExportDeclaration(node) || node.moduleSpecifier === void 0) {
-        ts16.forEachChild(node, (child) => visit(child, node));
+      } else if (!ts17.isExportDeclaration(node) || node.moduleSpecifier === void 0) {
+        ts17.forEachChild(node, (child) => visit(child, node));
       }
     };
-    ts16.forEachChild(sf, (child) => visit(child, sf));
+    ts17.forEachChild(sf, (child) => visit(child, sf));
     bindingNamesCache.set(sf, names);
   }
   return names;
 }
 function isNonBindingName(node, parent) {
-  if (ts16.isQualifiedName(parent)) {
+  if (ts17.isQualifiedName(parent)) {
     return parent.right === node;
   }
-  if (ts16.isBindingElement(parent) || ts16.isImportSpecifier(parent)) {
+  if (ts17.isBindingElement(parent) || ts17.isImportSpecifier(parent)) {
     return parent.propertyName === node;
   }
-  if (ts16.isExportSpecifier(parent)) {
+  if (ts17.isExportSpecifier(parent)) {
     return parent.propertyName !== void 0 && parent.name === node;
   }
-  if (ts16.isLabeledStatement(parent) || ts16.isBreakStatement(parent) || ts16.isContinueStatement(parent)) {
+  if (ts17.isLabeledStatement(parent) || ts17.isBreakStatement(parent) || ts17.isContinueStatement(parent)) {
     return parent.label === node;
   }
-  return (ts16.isPropertyAccessExpression(parent) || ts16.isPropertyAssignment(parent) || ts16.isPropertyDeclaration(parent) || ts16.isPropertySignature(parent) || ts16.isMethodDeclaration(parent) || ts16.isMethodSignature(parent) || ts16.isGetAccessorDeclaration(parent) || ts16.isSetAccessorDeclaration(parent) || ts16.isEnumMember(parent) || ts16.isNamedTupleMember(parent) || ts16.isJsxAttribute(parent)) && parent.name === node;
+  return (ts17.isPropertyAccessExpression(parent) || ts17.isPropertyAssignment(parent) || ts17.isPropertyDeclaration(parent) || ts17.isPropertySignature(parent) || ts17.isMethodDeclaration(parent) || ts17.isMethodSignature(parent) || ts17.isGetAccessorDeclaration(parent) || ts17.isSetAccessorDeclaration(parent) || ts17.isEnumMember(parent) || ts17.isNamedTupleMember(parent) || ts17.isJsxAttribute(parent)) && parent.name === node;
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/import_manager/import_typescript_transform.js
-import ts17 from "typescript";
+import ts18 from "typescript";
 function createTsTransformForImportManager(manager, extraStatementsForFiles) {
   return (ctx) => {
     const { affectedFiles, newImports, updatedImports, reusedOriginalAliasDeclarations, deletedImports } = manager.finalize();
@@ -4075,22 +4162,22 @@ function createTsTransformForImportManager(manager, extraStatementsForFiles) {
       }
     }
     const visitStatement = (node) => {
-      if (!ts17.isImportDeclaration(node)) {
+      if (!ts18.isImportDeclaration(node)) {
         return node;
       }
       if (deletedImports.has(node)) {
         return void 0;
       }
-      if (node.importClause === void 0 || !ts17.isImportClause(node.importClause)) {
+      if (node.importClause === void 0 || !ts18.isImportClause(node.importClause)) {
         return node;
       }
       const clause = node.importClause;
-      if (clause.namedBindings === void 0 || !ts17.isNamedImports(clause.namedBindings) || !updatedImports.has(clause.namedBindings)) {
+      if (clause.namedBindings === void 0 || !ts18.isNamedImports(clause.namedBindings) || !updatedImports.has(clause.namedBindings)) {
         return node;
       }
       const newClause = ctx.factory.updateImportClause(clause, clause.phaseModifier, clause.name, updatedImports.get(clause.namedBindings));
       const newImport = ctx.factory.updateImportDeclaration(node, node.modifiers, newClause, node.moduleSpecifier, node.attributes);
-      ts17.setOriginalNode(newImport, {
+      ts18.setOriginalNode(newImport, {
         importClause: newClause,
         kind: newImport.kind
       });
@@ -4100,7 +4187,7 @@ function createTsTransformForImportManager(manager, extraStatementsForFiles) {
       if (!affectedFiles.has(sourceFile.fileName)) {
         return sourceFile;
       }
-      sourceFile = ts17.visitEachChild(sourceFile, visitStatement, ctx);
+      sourceFile = ts18.visitEachChild(sourceFile, visitStatement, ctx);
       const extraStatements = extraStatementsForFiles?.get(sourceFile.fileName) ?? [];
       const existingImports = [];
       const body = [];
@@ -4121,11 +4208,11 @@ function createTsTransformForImportManager(manager, extraStatementsForFiles) {
   };
 }
 function isImportStatement(stmt) {
-  return ts17.isImportDeclaration(stmt) || ts17.isImportEqualsDeclaration(stmt) || ts17.isNamespaceImport(stmt);
+  return ts18.isImportDeclaration(stmt) || ts18.isImportEqualsDeclaration(stmt) || ts18.isNamespaceImport(stmt);
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/import_manager/reuse_generated_imports.js
-import ts18 from "typescript";
+import ts19 from "typescript";
 function attemptToReuseGeneratedImports(tracker, request) {
   const requestHash = hashImportRequest(request);
   const existingExactImport = tracker.directReuseCache.get(requestHash);
@@ -4139,7 +4226,7 @@ function attemptToReuseGeneratedImports(tracker, request) {
   if (request.exportSymbolName === null) {
     return potentialNamespaceImport;
   }
-  return [potentialNamespaceImport, ts18.factory.createIdentifier(request.exportSymbolName)];
+  return [potentialNamespaceImport, ts19.factory.createIdentifier(request.exportSymbolName)];
 }
 function captureGeneratedImport(request, tracker, referenceNode) {
   tracker.directReuseCache.set(hashImportRequest(request), referenceNode);
@@ -4152,15 +4239,15 @@ function hashImportRequest(req) {
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/import_manager/reuse_source_file_imports.js
-import ts19 from "typescript";
+import ts20 from "typescript";
 function attemptToReuseExistingSourceFileImports(tracker, sourceFile, request) {
   let candidateImportToBeUpdated = null;
   for (let i = sourceFile.statements.length - 1; i >= 0; i--) {
     const statement = sourceFile.statements[i];
-    if (!ts19.isImportDeclaration(statement) || !ts19.isStringLiteral(statement.moduleSpecifier)) {
+    if (!ts20.isImportDeclaration(statement) || !ts20.isStringLiteral(statement.moduleSpecifier)) {
       continue;
     }
-    if (!statement.importClause || statement.importClause.phaseModifier === ts19.SyntaxKind.TypeKeyword) {
+    if (!statement.importClause || statement.importClause.phaseModifier === ts20.SyntaxKind.TypeKeyword) {
       continue;
     }
     const moduleSpecifier = statement.moduleSpecifier.text;
@@ -4169,14 +4256,14 @@ function attemptToReuseExistingSourceFileImports(tracker, sourceFile, request) {
     }
     if (statement.importClause.namedBindings) {
       const namedBindings = statement.importClause.namedBindings;
-      if (ts19.isNamespaceImport(namedBindings)) {
+      if (ts20.isNamespaceImport(namedBindings)) {
         tracker.reusedAliasDeclarations.add(namedBindings);
         if (request.exportSymbolName === null) {
           return namedBindings.name;
         }
-        return [namedBindings.name, ts19.factory.createIdentifier(request.exportSymbolName)];
+        return [namedBindings.name, ts20.factory.createIdentifier(request.exportSymbolName)];
       }
-      if (ts19.isNamedImports(namedBindings) && request.exportSymbolName !== null) {
+      if (ts20.isNamedImports(namedBindings) && request.exportSymbolName !== null) {
         const existingElement = namedBindings.elements.find((e) => {
           let nameMatches;
           if (request.unsafeAliasOverride) {
@@ -4201,8 +4288,8 @@ function attemptToReuseExistingSourceFileImports(tracker, sourceFile, request) {
     tracker.updatedImports.set(candidateImportToBeUpdated, []);
   }
   const symbolsToBeImported = tracker.updatedImports.get(candidateImportToBeUpdated);
-  const propertyName = ts19.factory.createIdentifier(request.exportSymbolName);
-  const fileUniqueAlias = request.unsafeAliasOverride ? ts19.factory.createIdentifier(request.unsafeAliasOverride) : tracker.generateUniqueIdentifier(sourceFile, request.exportSymbolName);
+  const propertyName = ts20.factory.createIdentifier(request.exportSymbolName);
+  const fileUniqueAlias = request.unsafeAliasOverride ? ts20.factory.createIdentifier(request.unsafeAliasOverride) : tracker.generateUniqueIdentifier(sourceFile, request.exportSymbolName);
   symbolsToBeImported.push({
     propertyName,
     fileUniqueAlias
@@ -4311,24 +4398,24 @@ var ImportManager = class {
       if (this.config.rewriter) {
         namespaceImportName = this.config.rewriter.rewriteNamespaceImportIdentifier(namespaceImportName, request.exportModuleSpecifier);
       }
-      const namespaceImport2 = ts20.factory.createNamespaceImport(this.config.generateUniqueIdentifier(sourceFile, namespaceImportName) ?? ts20.factory.createIdentifier(namespaceImportName));
+      const namespaceImport2 = ts21.factory.createNamespaceImport(this.config.generateUniqueIdentifier(sourceFile, namespaceImportName) ?? ts21.factory.createIdentifier(namespaceImportName));
       namespaceImports.set(request.exportModuleSpecifier, namespaceImport2);
       captureGeneratedImport({ ...request, exportSymbolName: null }, this.reuseGeneratedImportsTracker, namespaceImport2.name);
       if (request.exportSymbolName !== null) {
-        return [namespaceImport2.name, ts20.factory.createIdentifier(request.exportSymbolName)];
+        return [namespaceImport2.name, ts21.factory.createIdentifier(request.exportSymbolName)];
       }
       return namespaceImport2.name;
     }
     if (!namedImports.has(request.exportModuleSpecifier)) {
       namedImports.set(request.exportModuleSpecifier, []);
     }
-    const exportSymbolName = ts20.factory.createIdentifier(request.exportSymbolName);
+    const exportSymbolName = ts21.factory.createIdentifier(request.exportSymbolName);
     const fileUniqueName = request.unsafeAliasOverride ? null : this.config.generateUniqueIdentifier(sourceFile, request.exportSymbolName);
     let needsAlias;
     let specifierName;
     if (request.unsafeAliasOverride) {
       needsAlias = true;
-      specifierName = ts20.factory.createIdentifier(request.unsafeAliasOverride);
+      specifierName = ts21.factory.createIdentifier(request.unsafeAliasOverride);
     } else if (fileUniqueName !== null) {
       needsAlias = true;
       specifierName = fileUniqueName;
@@ -4336,7 +4423,7 @@ var ImportManager = class {
       needsAlias = false;
       specifierName = exportSymbolName;
     }
-    namedImports.get(request.exportModuleSpecifier).push(ts20.factory.createImportSpecifier(false, needsAlias ? exportSymbolName : void 0, specifierName));
+    namedImports.get(request.exportModuleSpecifier).push(ts21.factory.createImportSpecifier(false, needsAlias ? exportSymbolName : void 0, specifierName));
     return specifierName;
   }
   /**
@@ -4365,12 +4452,12 @@ var ImportManager = class {
       const sourceFile = importDecl.getSourceFile();
       const namedBindings = importDecl.importClause.namedBindings;
       const moduleName = importDecl.moduleSpecifier.text;
-      const newElements = namedBindings.elements.concat(expressions.map(({ propertyName, fileUniqueAlias }) => ts20.factory.createImportSpecifier(false, fileUniqueAlias !== null ? propertyName : void 0, fileUniqueAlias ?? propertyName))).filter((specifier) => this._canAddSpecifier(sourceFile, moduleName, specifier));
+      const newElements = namedBindings.elements.concat(expressions.map(({ propertyName, fileUniqueAlias }) => ts21.factory.createImportSpecifier(false, fileUniqueAlias !== null ? propertyName : void 0, fileUniqueAlias ?? propertyName))).filter((specifier) => this._canAddSpecifier(sourceFile, moduleName, specifier));
       affectedFiles.add(sourceFile.fileName);
       if (newElements.length === 0) {
         deletedImports.add(importDecl);
       } else {
-        updatedImportsResult.set(namedBindings, ts20.factory.updateNamedImports(namedBindings, newElements));
+        updatedImportsResult.set(namedBindings, ts21.factory.updateNamedImports(namedBindings, newElements));
       }
     });
     this.removedImports.forEach((removeMap, sourceFile) => {
@@ -4379,11 +4466,11 @@ var ImportManager = class {
       }
       let allImports = importDeclarationsPerFile.get(sourceFile);
       if (!allImports) {
-        allImports = sourceFile.statements.filter(ts20.isImportDeclaration);
+        allImports = sourceFile.statements.filter(ts21.isImportDeclaration);
         importDeclarationsPerFile.set(sourceFile, allImports);
       }
       for (const node of allImports) {
-        if (!node.importClause?.namedBindings || !ts20.isNamedImports(node.importClause.namedBindings) || this.reuseSourceFileImportsTracker.updatedImports.has(node) || deletedImports.has(node)) {
+        if (!node.importClause?.namedBindings || !ts21.isNamedImports(node.importClause.namedBindings) || this.reuseSourceFileImportsTracker.updatedImports.has(node) || deletedImports.has(node)) {
           continue;
         }
         const namedBindings = node.importClause.namedBindings;
@@ -4394,7 +4481,7 @@ var ImportManager = class {
           deletedImports.add(node);
         } else if (newImports.length !== namedBindings.elements.length) {
           affectedFiles.add(sourceFile.fileName);
-          updatedImportsResult.set(namedBindings, ts20.factory.updateNamedImports(namedBindings, newImports));
+          updatedImportsResult.set(namedBindings, ts21.factory.updateNamedImports(namedBindings, newImports));
         }
       }
     });
@@ -4402,17 +4489,17 @@ var ImportManager = class {
       const useSingleQuotes = this.config.shouldUseSingleQuotes(sourceFile);
       const fileName = sourceFile.fileName;
       sideEffectImports.forEach((moduleName) => {
-        addNewImport(fileName, ts20.factory.createImportDeclaration(void 0, void 0, ts20.factory.createStringLiteral(moduleName)));
+        addNewImport(fileName, ts21.factory.createImportDeclaration(void 0, void 0, ts21.factory.createStringLiteral(moduleName)));
       });
       namespaceImports.forEach((namespaceImport2, moduleName) => {
-        const newImport = ts20.factory.createImportDeclaration(void 0, ts20.factory.createImportClause(void 0, void 0, namespaceImport2), ts20.factory.createStringLiteral(moduleName, useSingleQuotes));
-        ts20.setOriginalNode(namespaceImport2.name, newImport);
+        const newImport = ts21.factory.createImportDeclaration(void 0, ts21.factory.createImportClause(void 0, void 0, namespaceImport2), ts21.factory.createStringLiteral(moduleName, useSingleQuotes));
+        ts21.setOriginalNode(namespaceImport2.name, newImport);
         addNewImport(fileName, newImport);
       });
       namedImports.forEach((specifiers, moduleName) => {
         const filteredSpecifiers = specifiers.filter((specifier) => this._canAddSpecifier(sourceFile, moduleName, specifier));
         if (filteredSpecifiers.length > 0) {
-          const newImport = ts20.factory.createImportDeclaration(void 0, ts20.factory.createImportClause(void 0, void 0, ts20.factory.createNamedImports(filteredSpecifiers)), ts20.factory.createStringLiteral(moduleName, useSingleQuotes));
+          const newImport = ts21.factory.createImportDeclaration(void 0, ts21.factory.createImportClause(void 0, void 0, ts21.factory.createNamedImports(filteredSpecifiers)), ts21.factory.createStringLiteral(moduleName, useSingleQuotes));
           addNewImport(fileName, newImport);
         }
       });
@@ -4460,14 +4547,14 @@ var ImportManager = class {
 };
 function createImportReference(asTypeReference, ref) {
   if (asTypeReference) {
-    return Array.isArray(ref) ? ts20.factory.createQualifiedName(ref[0], ref[1]) : ref;
+    return Array.isArray(ref) ? ts21.factory.createQualifiedName(ref[0], ref[1]) : ref;
   } else {
-    return Array.isArray(ref) ? ts20.factory.createPropertyAccessExpression(ref[0], ref[1]) : ref;
+    return Array.isArray(ref) ? ts21.factory.createPropertyAccessExpression(ref[0], ref[1]) : ref;
   }
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/type_emitter.js
-import ts21 from "typescript";
+import ts22 from "typescript";
 var INELIGIBLE = {};
 function canEmitType(type, canEmit) {
   return canEmitTypeWorker(type);
@@ -4475,13 +4562,13 @@ function canEmitType(type, canEmit) {
     return visitNode(type2) !== INELIGIBLE;
   }
   function visitNode(node) {
-    if (ts21.isImportTypeNode(node)) {
+    if (ts22.isImportTypeNode(node)) {
       return INELIGIBLE;
     }
-    if (ts21.isTypeReferenceNode(node) && !canEmitTypeReference(node)) {
+    if (ts22.isTypeReferenceNode(node) && !canEmitTypeReference(node)) {
       return INELIGIBLE;
     } else {
-      return ts21.forEachChild(node, visitNode);
+      return ts22.forEachChild(node, visitNode);
     }
   }
   function canEmitTypeReference(type2) {
@@ -4499,35 +4586,35 @@ var TypeEmitter = class {
   emitType(type) {
     const typeReferenceTransformer = (context) => {
       const visitNode = (node) => {
-        if (ts21.isImportTypeNode(node)) {
+        if (ts22.isImportTypeNode(node)) {
           throw new Error("Unable to emit import type");
         }
-        if (ts21.isTypeReferenceNode(node)) {
+        if (ts22.isTypeReferenceNode(node)) {
           return this.emitTypeReference(node);
-        } else if (ts21.isLiteralExpression(node)) {
+        } else if (ts22.isLiteralExpression(node)) {
           let clone;
-          if (ts21.isStringLiteral(node)) {
-            clone = ts21.factory.createStringLiteral(node.text);
-          } else if (ts21.isNumericLiteral(node)) {
-            clone = ts21.factory.createNumericLiteral(node.text);
-          } else if (ts21.isBigIntLiteral(node)) {
-            clone = ts21.factory.createBigIntLiteral(node.text);
-          } else if (ts21.isNoSubstitutionTemplateLiteral(node)) {
-            clone = ts21.factory.createNoSubstitutionTemplateLiteral(node.text, node.rawText);
-          } else if (ts21.isRegularExpressionLiteral(node)) {
-            clone = ts21.factory.createRegularExpressionLiteral(node.text);
+          if (ts22.isStringLiteral(node)) {
+            clone = ts22.factory.createStringLiteral(node.text);
+          } else if (ts22.isNumericLiteral(node)) {
+            clone = ts22.factory.createNumericLiteral(node.text);
+          } else if (ts22.isBigIntLiteral(node)) {
+            clone = ts22.factory.createBigIntLiteral(node.text);
+          } else if (ts22.isNoSubstitutionTemplateLiteral(node)) {
+            clone = ts22.factory.createNoSubstitutionTemplateLiteral(node.text, node.rawText);
+          } else if (ts22.isRegularExpressionLiteral(node)) {
+            clone = ts22.factory.createRegularExpressionLiteral(node.text);
           } else {
-            throw new Error(`Unsupported literal kind ${ts21.SyntaxKind[node.kind]}`);
+            throw new Error(`Unsupported literal kind ${ts22.SyntaxKind[node.kind]}`);
           }
-          ts21.setTextRange(clone, { pos: -1, end: -1 });
+          ts22.setTextRange(clone, { pos: -1, end: -1 });
           return clone;
         } else {
-          return ts21.visitEachChild(node, visitNode, context);
+          return ts22.visitEachChild(node, visitNode, context);
         }
       };
-      return (node) => ts21.visitNode(node, visitNode, ts21.isTypeNode);
+      return (node) => ts22.visitNode(node, visitNode, ts22.isTypeNode);
     };
-    return ts21.transform(type, [typeReferenceTransformer]).transformed[0];
+    return ts22.transform(type, [typeReferenceTransformer]).transformed[0];
   }
   emitTypeReference(type) {
     const translatedType = this.translator(type);
@@ -4536,24 +4623,24 @@ var TypeEmitter = class {
     }
     let typeArguments = void 0;
     if (type.typeArguments !== void 0) {
-      typeArguments = ts21.factory.createNodeArray(type.typeArguments.map((typeArg) => this.emitType(typeArg)));
+      typeArguments = ts22.factory.createNodeArray(type.typeArguments.map((typeArg) => this.emitType(typeArg)));
     }
-    return ts21.factory.updateTypeReferenceNode(type, translatedType.typeName, typeArguments);
+    return ts22.factory.updateTypeReferenceNode(type, translatedType.typeName, typeArguments);
   }
 };
 
 // packages/compiler-cli/src/ngtsc/translator/src/type_translator.js
 import * as o from "@angular/compiler";
-import ts23 from "typescript";
+import ts24 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/translator/src/ts_util.js
-import ts22 from "typescript";
+import ts23 from "typescript";
 function tsNumericExpression(value) {
   if (value < 0) {
-    const operand = ts22.factory.createNumericLiteral(Math.abs(value));
-    return ts22.factory.createPrefixUnaryExpression(ts22.SyntaxKind.MinusToken, operand);
+    const operand = ts23.factory.createNumericLiteral(Math.abs(value));
+    return ts23.factory.createPrefixUnaryExpression(ts23.SyntaxKind.MinusToken, operand);
   }
-  return ts22.factory.createNumericLiteral(value);
+  return ts23.factory.createNumericLiteral(value);
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/type_translator.js
@@ -4574,16 +4661,16 @@ var TypeTranslatorVisitor = class {
   visitBuiltinType(type, context) {
     switch (type.name) {
       case o.BuiltinTypeName.Bool:
-        return ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.BooleanKeyword);
+        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.BooleanKeyword);
       case o.BuiltinTypeName.Dynamic:
-        return ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.AnyKeyword);
+        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.AnyKeyword);
       case o.BuiltinTypeName.Int:
       case o.BuiltinTypeName.Number:
-        return ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.NumberKeyword);
+        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.NumberKeyword);
       case o.BuiltinTypeName.String:
-        return ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.StringKeyword);
+        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.StringKeyword);
       case o.BuiltinTypeName.None:
-        return ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.NeverKeyword);
+        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.NeverKeyword);
       default:
         throw new Error(`Unsupported builtin type: ${o.BuiltinTypeName[type.name]}`);
     }
@@ -4593,26 +4680,26 @@ var TypeTranslatorVisitor = class {
     if (type.typeParams === null) {
       return typeNode;
     }
-    if (!ts23.isTypeReferenceNode(typeNode)) {
+    if (!ts24.isTypeReferenceNode(typeNode)) {
       throw new Error("An ExpressionType with type arguments must translate into a TypeReferenceNode");
     } else if (typeNode.typeArguments !== void 0) {
       throw new Error(`An ExpressionType with type arguments cannot have multiple levels of type arguments`);
     }
     const typeArgs = type.typeParams.map((param) => this.translateType(param, context));
-    return ts23.factory.createTypeReferenceNode(typeNode.typeName, typeArgs);
+    return ts24.factory.createTypeReferenceNode(typeNode.typeName, typeArgs);
   }
   visitArrayType(type, context) {
-    return ts23.factory.createArrayTypeNode(this.translateType(type.of, context));
+    return ts24.factory.createArrayTypeNode(this.translateType(type.of, context));
   }
   visitMapType(type, context) {
-    const parameter = ts23.factory.createParameterDeclaration(void 0, void 0, "key", void 0, ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.StringKeyword));
-    const typeArgs = type.valueType !== null ? this.translateType(type.valueType, context) : ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.UnknownKeyword);
-    const indexSignature = ts23.factory.createIndexSignature(void 0, [parameter], typeArgs);
-    return ts23.factory.createTypeLiteralNode([indexSignature]);
+    const parameter = ts24.factory.createParameterDeclaration(void 0, void 0, "key", void 0, ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.StringKeyword));
+    const typeArgs = type.valueType !== null ? this.translateType(type.valueType, context) : ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.UnknownKeyword);
+    const indexSignature = ts24.factory.createIndexSignature(void 0, [parameter], typeArgs);
+    return ts24.factory.createTypeLiteralNode([indexSignature]);
   }
   visitTransplantedType(ast, context) {
     const node = ast.type instanceof Reference ? ast.type.node : ast.type;
-    if (!ts23.isTypeNode(node)) {
+    if (!ts24.isTypeNode(node)) {
       throw new Error(`A TransplantedType must wrap a TypeNode`);
     }
     const viaModule = ast.type instanceof Reference ? ast.type.bestGuessOwningModule : null;
@@ -4623,7 +4710,7 @@ var TypeTranslatorVisitor = class {
     if (ast.name === null) {
       throw new Error(`ReadVarExpr with no variable name in type`);
     }
-    return ts23.factory.createTypeQueryNode(ts23.factory.createIdentifier(ast.name));
+    return ts24.factory.createTypeQueryNode(ts24.factory.createIdentifier(ast.name));
   }
   visitInvokeFunctionExpr(ast, context) {
     throw new Error("Method not implemented.");
@@ -4642,15 +4729,15 @@ var TypeTranslatorVisitor = class {
   }
   visitLiteralExpr(ast, context) {
     if (ast.value === null) {
-      return ts23.factory.createLiteralTypeNode(ts23.factory.createNull());
+      return ts24.factory.createLiteralTypeNode(ts24.factory.createNull());
     } else if (ast.value === void 0) {
-      return ts23.factory.createKeywordTypeNode(ts23.SyntaxKind.UndefinedKeyword);
+      return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.UndefinedKeyword);
     } else if (typeof ast.value === "boolean") {
-      return ts23.factory.createLiteralTypeNode(ast.value ? ts23.factory.createTrue() : ts23.factory.createFalse());
+      return ts24.factory.createLiteralTypeNode(ast.value ? ts24.factory.createTrue() : ts24.factory.createFalse());
     } else if (typeof ast.value === "number") {
-      return ts23.factory.createLiteralTypeNode(tsNumericExpression(ast.value));
+      return ts24.factory.createLiteralTypeNode(tsNumericExpression(ast.value));
     } else {
-      return ts23.factory.createLiteralTypeNode(ts23.factory.createStringLiteral(ast.value));
+      return ts24.factory.createLiteralTypeNode(ts24.factory.createStringLiteral(ast.value));
     }
   }
   visitLocalizedString(ast, context) {
@@ -4667,7 +4754,7 @@ var TypeTranslatorVisitor = class {
       asTypeReference: true
     });
     const typeArguments = ast.typeParams !== null ? ast.typeParams.map((type) => this.translateType(type, context)) : void 0;
-    return ts23.factory.createTypeReferenceNode(typeName, typeArguments);
+    return ts24.factory.createTypeReferenceNode(typeName, typeArguments);
   }
   visitConditionalExpr(ast, context) {
     throw new Error("Method not implemented.");
@@ -4701,7 +4788,7 @@ var TypeTranslatorVisitor = class {
   }
   visitLiteralArrayExpr(ast, context) {
     const values = ast.entries.map((expr) => this.translateExpression(expr, context));
-    return ts23.factory.createTupleTypeNode(values);
+    return ts24.factory.createTupleTypeNode(values);
   }
   visitLiteralMapExpr(ast, context) {
     const entries = ast.entries.map((entry) => {
@@ -4710,40 +4797,40 @@ var TypeTranslatorVisitor = class {
       }
       const { key, quoted } = entry;
       const type = this.translateExpression(entry.value, context);
-      return ts23.factory.createPropertySignature(
+      return ts24.factory.createPropertySignature(
         /* modifiers */
         void 0,
         /* name */
-        quoted ? ts23.factory.createStringLiteral(key) : key,
+        quoted ? ts24.factory.createStringLiteral(key) : key,
         /* questionToken */
         void 0,
         /* type */
         type
       );
     });
-    return ts23.factory.createTypeLiteralNode(entries);
+    return ts24.factory.createTypeLiteralNode(entries);
   }
   visitCommaExpr(ast, context) {
     throw new Error("Method not implemented.");
   }
   visitWrappedNodeExpr(ast, context) {
     const node = ast.node;
-    if (ts23.isEntityName(node)) {
-      return ts23.factory.createTypeReferenceNode(this.routeEntityNameThroughImportManager(node));
-    } else if (ts23.isPropertyAccessExpression(node)) {
+    if (ts24.isEntityName(node)) {
+      return ts24.factory.createTypeReferenceNode(this.routeEntityNameThroughImportManager(node));
+    } else if (ts24.isPropertyAccessExpression(node)) {
       const entityName = expressionToEntityName(node);
       if (entityName !== null) {
-        return ts23.factory.createTypeReferenceNode(this.routeEntityNameThroughImportManager(entityName));
+        return ts24.factory.createTypeReferenceNode(this.routeEntityNameThroughImportManager(entityName));
       }
       throw new Error(`Unsupported PropertyAccessExpression in TypeTranslatorVisitor: ${node.getText()} in ${node.getSourceFile()?.fileName}`);
-    } else if (ts23.isTypeNode(node)) {
+    } else if (ts24.isTypeNode(node)) {
       return this.routeEntityNamesInTypeNodeThroughImportManager(node);
-    } else if (ts23.isLiteralExpression(node)) {
-      return ts23.factory.createLiteralTypeNode(node);
-    } else if (ts23.isTypeParameterDeclaration(node)) {
-      return ts23.factory.createTypeReferenceNode(node.name);
+    } else if (ts24.isLiteralExpression(node)) {
+      return ts24.factory.createLiteralTypeNode(node);
+    } else if (ts24.isTypeParameterDeclaration(node)) {
+      return ts24.factory.createTypeReferenceNode(node.name);
     } else {
-      throw new Error(`Unsupported WrappedNodeExpr in TypeTranslatorVisitor: ${ts23.SyntaxKind[node.kind]} in ${node.getSourceFile()?.fileName}`);
+      throw new Error(`Unsupported WrappedNodeExpr in TypeTranslatorVisitor: ${ts24.SyntaxKind[node.kind]} in ${node.getSourceFile()?.fileName}`);
     }
   }
   /**
@@ -4754,10 +4841,10 @@ var TypeTranslatorVisitor = class {
    */
   routeEntityNameThroughImportManager(name) {
     let leftmost = name;
-    while (ts23.isQualifiedName(leftmost)) {
+    while (ts24.isQualifiedName(leftmost)) {
       leftmost = leftmost.left;
     }
-    if (!ts23.isIdentifier(leftmost)) {
+    if (!ts24.isIdentifier(leftmost)) {
       return name;
     }
     if (leftmost.parent === void 0) {
@@ -4767,9 +4854,11 @@ var TypeTranslatorVisitor = class {
     if (imp === null) {
       return name;
     }
+    const namedBindings = imp.node.importClause?.namedBindings;
+    const isNamespaceImport = namedBindings !== void 0 && ts24.isNamespaceImport(namedBindings) && namedBindings.name.text === leftmost.text;
     const namespaced = this.imports.addImport({
       exportModuleSpecifier: imp.from,
-      exportSymbolName: imp.name,
+      exportSymbolName: isNamespaceImport ? null : imp.name,
       requestedFile: this.contextFile,
       asTypeReference: true
     });
@@ -4778,28 +4867,28 @@ var TypeTranslatorVisitor = class {
   routeEntityNamesInTypeNodeThroughImportManager(typeNode) {
     const transformer = (context) => {
       const visit = (node) => {
-        if (ts23.isTypeReferenceNode(node)) {
+        if (ts24.isTypeReferenceNode(node)) {
           const typeName = this.routeEntityNameThroughImportManager(node.typeName);
-          const typeArguments = node.typeArguments ? ts23.visitNodes(node.typeArguments, visit, ts23.isTypeNode) : void 0;
-          return ts23.factory.updateTypeReferenceNode(node, typeName, typeArguments);
+          const typeArguments = node.typeArguments ? ts24.visitNodes(node.typeArguments, visit, ts24.isTypeNode) : void 0;
+          return ts24.factory.updateTypeReferenceNode(node, typeName, typeArguments);
         }
-        if (ts23.isTypeQueryNode(node)) {
+        if (ts24.isTypeQueryNode(node)) {
           const exprName = this.routeEntityNameThroughImportManager(node.exprName);
-          return ts23.factory.updateTypeQueryNode(node, exprName, node.typeArguments);
+          return ts24.factory.updateTypeQueryNode(node, exprName, node.typeArguments);
         }
-        return ts23.visitEachChild(node, visit, context);
+        return ts24.visitEachChild(node, visit, context);
       };
-      return (root) => ts23.visitNode(root, visit, ts23.isTypeNode);
+      return (root) => ts24.visitNode(root, visit, ts24.isTypeNode);
     };
-    return ts23.transform(typeNode, [transformer]).transformed[0];
+    return ts24.transform(typeNode, [transformer]).transformed[0];
   }
   visitTypeofExpr(ast, context) {
     const typeNode = this.translateExpression(ast.expr, context);
-    if (!ts23.isTypeReferenceNode(typeNode)) {
+    if (!ts24.isTypeReferenceNode(typeNode)) {
       throw new Error(`The target of a typeof expression must be a type reference, but it was
-          ${ts23.SyntaxKind[typeNode.kind]}`);
+          ${ts24.SyntaxKind[typeNode.kind]}`);
     }
-    return ts23.factory.createTypeQueryNode(typeNode.typeName);
+    return ts24.factory.createTypeQueryNode(typeNode.typeName);
   }
   visitVoidExpr(ast, context) {
     throw new Error("Method not implemented.");
@@ -4809,24 +4898,24 @@ var TypeTranslatorVisitor = class {
   }
   visitSpreadElementExpr(ast, context) {
     const typeNode = this.translateExpression(ast.expression, context);
-    return ts23.factory.createRestTypeNode(typeNode);
+    return ts24.factory.createRestTypeNode(typeNode);
   }
   translateType(type, context) {
     const typeNode = type.visitType(this, context);
-    if (!ts23.isTypeNode(typeNode)) {
-      throw new Error(`A Type must translate to a TypeNode, but was ${ts23.SyntaxKind[typeNode.kind]}`);
+    if (!ts24.isTypeNode(typeNode)) {
+      throw new Error(`A Type must translate to a TypeNode, but was ${ts24.SyntaxKind[typeNode.kind]}`);
     }
     return typeNode;
   }
   translateExpression(expr, context) {
     const typeNode = expr.visitExpression(this, context);
-    if (!ts23.isTypeNode(typeNode)) {
-      throw new Error(`An Expression must translate to a TypeNode, but was ${ts23.SyntaxKind[typeNode.kind]}`);
+    if (!ts24.isTypeNode(typeNode)) {
+      throw new Error(`An Expression must translate to a TypeNode, but was ${ts24.SyntaxKind[typeNode.kind]}`);
     }
     return typeNode;
   }
   translateTypeReference(type, context, viaModule) {
-    const target = ts23.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
+    const target = ts24.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
     const declaration = this.reflector.getDeclarationOfIdentifier(target);
     if (declaration === null) {
       throw new Error(`Unable to statically determine the declaration file of type node ${target.text}`);
@@ -4842,31 +4931,31 @@ var TypeTranslatorVisitor = class {
     const emittedType = this.refEmitter.emit(reference, this.contextFile, ImportFlags.NoAliasing | ImportFlags.AllowTypeImports | ImportFlags.AllowAmbientReferences);
     assertSuccessfulReferenceEmit(emittedType, target, "type");
     const typeNode = this.translateExpression(emittedType.expression, context);
-    if (!ts23.isTypeReferenceNode(typeNode)) {
-      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts23.SyntaxKind[typeNode.kind]}.`);
+    if (!ts24.isTypeReferenceNode(typeNode)) {
+      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts24.SyntaxKind[typeNode.kind]}.`);
     }
     return typeNode;
   }
 };
 function replaceLeftmostEntityName(name, newLeftmost) {
-  if (ts23.isIdentifier(name)) {
+  if (ts24.isIdentifier(name)) {
     return newLeftmost;
   }
-  return ts23.factory.createQualifiedName(replaceLeftmostEntityName(name.left, newLeftmost), name.right);
+  return ts24.factory.createQualifiedName(replaceLeftmostEntityName(name.left, newLeftmost), name.right);
 }
 function expressionToEntityName(expr) {
-  if (ts23.isIdentifier(expr)) {
-    return ts23.factory.createIdentifier(expr.text);
+  if (ts24.isIdentifier(expr)) {
+    return ts24.factory.createIdentifier(expr.text);
   }
-  if (ts23.isPropertyAccessExpression(expr) && ts23.isIdentifier(expr.name)) {
+  if (ts24.isPropertyAccessExpression(expr) && ts24.isIdentifier(expr.name)) {
     const left = expressionToEntityName(expr.expression);
-    return left === null ? null : ts23.factory.createQualifiedName(left, expr.name);
+    return left === null ? null : ts24.factory.createQualifiedName(left, expr.name);
   }
   return null;
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/typescript_ast_factory.js
-import ts24 from "typescript";
+import ts25 from "typescript";
 var PureAnnotation;
 (function(PureAnnotation2) {
   PureAnnotation2["CLOSURE"] = "* @pureOrBreakMyCode ";
@@ -4876,180 +4965,180 @@ var TypeScriptAstFactory = class {
   annotateForClosureCompiler;
   externalSourceFiles = /* @__PURE__ */ new Map();
   UNARY_OPERATORS = (() => ({
-    "+": ts24.SyntaxKind.PlusToken,
-    "-": ts24.SyntaxKind.MinusToken,
-    "!": ts24.SyntaxKind.ExclamationToken,
-    "++": ts24.SyntaxKind.PlusPlusToken,
-    "--": ts24.SyntaxKind.MinusMinusToken
+    "+": ts25.SyntaxKind.PlusToken,
+    "-": ts25.SyntaxKind.MinusToken,
+    "!": ts25.SyntaxKind.ExclamationToken,
+    "++": ts25.SyntaxKind.PlusPlusToken,
+    "--": ts25.SyntaxKind.MinusMinusToken
   }))();
   BINARY_OPERATORS = (() => ({
-    "&&": ts24.SyntaxKind.AmpersandAmpersandToken,
-    ">": ts24.SyntaxKind.GreaterThanToken,
-    ">=": ts24.SyntaxKind.GreaterThanEqualsToken,
-    "&": ts24.SyntaxKind.AmpersandToken,
-    "|": ts24.SyntaxKind.BarToken,
-    "/": ts24.SyntaxKind.SlashToken,
-    "==": ts24.SyntaxKind.EqualsEqualsToken,
-    "===": ts24.SyntaxKind.EqualsEqualsEqualsToken,
-    "<": ts24.SyntaxKind.LessThanToken,
-    "<=": ts24.SyntaxKind.LessThanEqualsToken,
-    "-": ts24.SyntaxKind.MinusToken,
-    "%": ts24.SyntaxKind.PercentToken,
-    "*": ts24.SyntaxKind.AsteriskToken,
-    "**": ts24.SyntaxKind.AsteriskAsteriskToken,
-    "!=": ts24.SyntaxKind.ExclamationEqualsToken,
-    "!==": ts24.SyntaxKind.ExclamationEqualsEqualsToken,
-    "||": ts24.SyntaxKind.BarBarToken,
-    "+": ts24.SyntaxKind.PlusToken,
-    "??": ts24.SyntaxKind.QuestionQuestionToken,
-    "=": ts24.SyntaxKind.EqualsToken,
-    "+=": ts24.SyntaxKind.PlusEqualsToken,
-    "-=": ts24.SyntaxKind.MinusEqualsToken,
-    "*=": ts24.SyntaxKind.AsteriskEqualsToken,
-    "/=": ts24.SyntaxKind.SlashEqualsToken,
-    "%=": ts24.SyntaxKind.PercentEqualsToken,
-    "**=": ts24.SyntaxKind.AsteriskAsteriskEqualsToken,
-    "&&=": ts24.SyntaxKind.AmpersandAmpersandEqualsToken,
-    "||=": ts24.SyntaxKind.BarBarEqualsToken,
-    "??=": ts24.SyntaxKind.QuestionQuestionEqualsToken,
-    "&=": ts24.SyntaxKind.AmpersandEqualsToken,
-    "|=": ts24.SyntaxKind.BarEqualsToken,
-    ">>=": ts24.SyntaxKind.GreaterThanGreaterThanEqualsToken,
-    ">>>=": ts24.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
-    "<<=": ts24.SyntaxKind.LessThanLessThanEqualsToken,
-    "^=": ts24.SyntaxKind.CaretEqualsToken,
-    "in": ts24.SyntaxKind.InKeyword,
-    "instanceof": ts24.SyntaxKind.InstanceOfKeyword
+    "&&": ts25.SyntaxKind.AmpersandAmpersandToken,
+    ">": ts25.SyntaxKind.GreaterThanToken,
+    ">=": ts25.SyntaxKind.GreaterThanEqualsToken,
+    "&": ts25.SyntaxKind.AmpersandToken,
+    "|": ts25.SyntaxKind.BarToken,
+    "/": ts25.SyntaxKind.SlashToken,
+    "==": ts25.SyntaxKind.EqualsEqualsToken,
+    "===": ts25.SyntaxKind.EqualsEqualsEqualsToken,
+    "<": ts25.SyntaxKind.LessThanToken,
+    "<=": ts25.SyntaxKind.LessThanEqualsToken,
+    "-": ts25.SyntaxKind.MinusToken,
+    "%": ts25.SyntaxKind.PercentToken,
+    "*": ts25.SyntaxKind.AsteriskToken,
+    "**": ts25.SyntaxKind.AsteriskAsteriskToken,
+    "!=": ts25.SyntaxKind.ExclamationEqualsToken,
+    "!==": ts25.SyntaxKind.ExclamationEqualsEqualsToken,
+    "||": ts25.SyntaxKind.BarBarToken,
+    "+": ts25.SyntaxKind.PlusToken,
+    "??": ts25.SyntaxKind.QuestionQuestionToken,
+    "=": ts25.SyntaxKind.EqualsToken,
+    "+=": ts25.SyntaxKind.PlusEqualsToken,
+    "-=": ts25.SyntaxKind.MinusEqualsToken,
+    "*=": ts25.SyntaxKind.AsteriskEqualsToken,
+    "/=": ts25.SyntaxKind.SlashEqualsToken,
+    "%=": ts25.SyntaxKind.PercentEqualsToken,
+    "**=": ts25.SyntaxKind.AsteriskAsteriskEqualsToken,
+    "&&=": ts25.SyntaxKind.AmpersandAmpersandEqualsToken,
+    "||=": ts25.SyntaxKind.BarBarEqualsToken,
+    "??=": ts25.SyntaxKind.QuestionQuestionEqualsToken,
+    "&=": ts25.SyntaxKind.AmpersandEqualsToken,
+    "|=": ts25.SyntaxKind.BarEqualsToken,
+    ">>=": ts25.SyntaxKind.GreaterThanGreaterThanEqualsToken,
+    ">>>=": ts25.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
+    "<<=": ts25.SyntaxKind.LessThanLessThanEqualsToken,
+    "^=": ts25.SyntaxKind.CaretEqualsToken,
+    "in": ts25.SyntaxKind.InKeyword,
+    "instanceof": ts25.SyntaxKind.InstanceOfKeyword
   }))();
   VAR_TYPES = (() => ({
-    "const": ts24.NodeFlags.Const,
-    "let": ts24.NodeFlags.Let,
-    "var": ts24.NodeFlags.None
+    "const": ts25.NodeFlags.Const,
+    "let": ts25.NodeFlags.Let,
+    "var": ts25.NodeFlags.None
   }))();
   constructor(annotateForClosureCompiler) {
     this.annotateForClosureCompiler = annotateForClosureCompiler;
   }
   attachComments = attachComments;
-  createArrayLiteral = ts24.factory.createArrayLiteralExpression;
+  createArrayLiteral = ts25.factory.createArrayLiteralExpression;
   createAssignment(target, operator, value) {
-    return ts24.factory.createBinaryExpression(target, this.BINARY_OPERATORS[operator], value);
+    return ts25.factory.createBinaryExpression(target, this.BINARY_OPERATORS[operator], value);
   }
   createBinaryExpression(leftOperand, operator, rightOperand) {
-    return ts24.factory.createBinaryExpression(leftOperand, this.BINARY_OPERATORS[operator], rightOperand);
+    return ts25.factory.createBinaryExpression(leftOperand, this.BINARY_OPERATORS[operator], rightOperand);
   }
   createBlock(body) {
-    return ts24.factory.createBlock(body);
+    return ts25.factory.createBlock(body);
   }
   createCallChain(callee, args, pure, isOptional) {
-    const call = ts24.factory.createCallChain(callee, isOptional ? ts24.factory.createToken(ts24.SyntaxKind.QuestionDotToken) : void 0, void 0, args);
+    const call = ts25.factory.createCallChain(callee, isOptional ? ts25.factory.createToken(ts25.SyntaxKind.QuestionDotToken) : void 0, void 0, args);
     if (pure) {
       this.markAsPure(call);
     }
     return call;
   }
   createCallExpression(callee, args, pure) {
-    const call = ts24.factory.createCallExpression(callee, void 0, args);
+    const call = ts25.factory.createCallExpression(callee, void 0, args);
     if (pure) {
       this.markAsPure(call);
     }
     return call;
   }
   markAsPure(node) {
-    return ts24.addSyntheticLeadingComment(
+    return ts25.addSyntheticLeadingComment(
       node,
-      ts24.SyntaxKind.MultiLineCommentTrivia,
+      ts25.SyntaxKind.MultiLineCommentTrivia,
       this.annotateForClosureCompiler ? PureAnnotation.CLOSURE : PureAnnotation.TERSER,
       /* trailing newline */
       false
     );
   }
   createConditional(condition, whenTrue, whenFalse) {
-    return ts24.factory.createConditionalExpression(condition, void 0, whenTrue, void 0, whenFalse);
+    return ts25.factory.createConditionalExpression(condition, void 0, whenTrue, void 0, whenFalse);
   }
-  createElementAccess = ts24.factory.createElementAccessExpression;
+  createElementAccess = ts25.factory.createElementAccessExpression;
   createElementAccessChain(expression, element, isOptional) {
-    return ts24.factory.createElementAccessChain(expression, isOptional ? ts24.factory.createToken(ts24.SyntaxKind.QuestionDotToken) : void 0, element);
+    return ts25.factory.createElementAccessChain(expression, isOptional ? ts25.factory.createToken(ts25.SyntaxKind.QuestionDotToken) : void 0, element);
   }
-  createExpressionStatement = ts24.factory.createExpressionStatement;
+  createExpressionStatement = ts25.factory.createExpressionStatement;
   createDynamicImport(url) {
-    return ts24.factory.createCallExpression(
-      ts24.factory.createToken(ts24.SyntaxKind.ImportKeyword),
+    return ts25.factory.createCallExpression(
+      ts25.factory.createToken(ts25.SyntaxKind.ImportKeyword),
       /* type */
       void 0,
-      [typeof url === "string" ? ts24.factory.createStringLiteral(url) : url]
+      [typeof url === "string" ? ts25.factory.createStringLiteral(url) : url]
     );
   }
   createFunctionDeclaration(functionName, parameters, body, returnType) {
-    if (!ts24.isBlock(body)) {
-      throw new Error(`Invalid syntax, expected a block, but got ${ts24.SyntaxKind[body.kind]}.`);
+    if (!ts25.isBlock(body)) {
+      throw new Error(`Invalid syntax, expected a block, but got ${ts25.SyntaxKind[body.kind]}.`);
     }
-    return ts24.factory.createFunctionDeclaration(void 0, void 0, functionName, void 0, parameters.map((param) => this.createParameter(param)), returnType ?? void 0, body);
+    return ts25.factory.createFunctionDeclaration(void 0, void 0, functionName, void 0, parameters.map((param) => this.createParameter(param)), returnType ?? void 0, body);
   }
   createFunctionExpression(functionName, parameters, body, returnType) {
-    if (!ts24.isBlock(body)) {
-      throw new Error(`Invalid syntax, expected a block, but got ${ts24.SyntaxKind[body.kind]}.`);
+    if (!ts25.isBlock(body)) {
+      throw new Error(`Invalid syntax, expected a block, but got ${ts25.SyntaxKind[body.kind]}.`);
     }
-    return ts24.factory.createFunctionExpression(void 0, void 0, functionName ?? void 0, void 0, parameters.map((param) => this.createParameter(param)), returnType ?? void 0, body);
+    return ts25.factory.createFunctionExpression(void 0, void 0, functionName ?? void 0, void 0, parameters.map((param) => this.createParameter(param)), returnType ?? void 0, body);
   }
   createArrowFunctionExpression(parameters, body, returnType) {
-    if (ts24.isStatement(body) && !ts24.isBlock(body)) {
-      throw new Error(`Invalid syntax, expected a block, but got ${ts24.SyntaxKind[body.kind]}.`);
+    if (ts25.isStatement(body) && !ts25.isBlock(body)) {
+      throw new Error(`Invalid syntax, expected a block, but got ${ts25.SyntaxKind[body.kind]}.`);
     }
-    return ts24.factory.createArrowFunction(void 0, void 0, parameters.map((param) => this.createParameter(param)), returnType ?? void 0, void 0, body);
+    return ts25.factory.createArrowFunction(void 0, void 0, parameters.map((param) => this.createParameter(param)), returnType ?? void 0, void 0, body);
   }
   createParameter(param) {
-    return ts24.factory.createParameterDeclaration(void 0, void 0, param.name, void 0, param.type ?? void 0);
+    return ts25.factory.createParameterDeclaration(void 0, void 0, param.name, void 0, param.type ?? void 0);
   }
-  createIdentifier = ts24.factory.createIdentifier;
+  createIdentifier = ts25.factory.createIdentifier;
   createIfStatement(condition, thenStatement, elseStatement) {
-    return ts24.factory.createIfStatement(condition, thenStatement, elseStatement ?? void 0);
+    return ts25.factory.createIfStatement(condition, thenStatement, elseStatement ?? void 0);
   }
   createLiteral(value) {
     if (value === void 0) {
-      return ts24.factory.createIdentifier("undefined");
+      return ts25.factory.createIdentifier("undefined");
     } else if (value === null) {
-      return ts24.factory.createNull();
+      return ts25.factory.createNull();
     } else if (typeof value === "boolean") {
-      return value ? ts24.factory.createTrue() : ts24.factory.createFalse();
+      return value ? ts25.factory.createTrue() : ts25.factory.createFalse();
     } else if (typeof value === "number") {
       return tsNumericExpression(value);
     } else {
-      return ts24.factory.createStringLiteral(value);
+      return ts25.factory.createStringLiteral(value);
     }
   }
   createNewExpression(expression, args) {
-    return ts24.factory.createNewExpression(expression, void 0, args);
+    return ts25.factory.createNewExpression(expression, void 0, args);
   }
   createObjectLiteral(properties) {
-    return ts24.factory.createObjectLiteralExpression(properties.map((prop) => {
+    return ts25.factory.createObjectLiteralExpression(properties.map((prop) => {
       if (prop.kind === "spread") {
-        return ts24.factory.createSpreadAssignment(prop.expression);
+        return ts25.factory.createSpreadAssignment(prop.expression);
       }
-      const propNode = ts24.factory.createPropertyAssignment(prop.quoted ? ts24.factory.createStringLiteral(prop.propertyName) : ts24.factory.createIdentifier(prop.propertyName), prop.value);
+      const propNode = ts25.factory.createPropertyAssignment(prop.quoted ? ts25.factory.createStringLiteral(prop.propertyName) : ts25.factory.createIdentifier(prop.propertyName), prop.value);
       if (prop.leadingComments) {
         attachComments(propNode, prop.leadingComments);
       }
       return propNode;
     }));
   }
-  createParenthesizedExpression = ts24.factory.createParenthesizedExpression;
-  createPropertyAccess = ts24.factory.createPropertyAccessExpression;
+  createParenthesizedExpression = ts25.factory.createParenthesizedExpression;
+  createPropertyAccess = ts25.factory.createPropertyAccessExpression;
   createPropertyAccessChain(expression, propertyName, isOptional) {
-    return ts24.factory.createPropertyAccessChain(expression, isOptional ? ts24.factory.createToken(ts24.SyntaxKind.QuestionDotToken) : void 0, propertyName);
+    return ts25.factory.createPropertyAccessChain(expression, isOptional ? ts25.factory.createToken(ts25.SyntaxKind.QuestionDotToken) : void 0, propertyName);
   }
-  createSpreadElement = ts24.factory.createSpreadElement;
+  createSpreadElement = ts25.factory.createSpreadElement;
   createReturnStatement(expression) {
-    return ts24.factory.createReturnStatement(expression ?? void 0);
+    return ts25.factory.createReturnStatement(expression ?? void 0);
   }
   createTaggedTemplate(tag, template) {
-    return ts24.factory.createTaggedTemplateExpression(tag, void 0, this.createTemplateLiteral(template));
+    return ts25.factory.createTaggedTemplateExpression(tag, void 0, this.createTemplateLiteral(template));
   }
   createTemplateLiteral(template) {
     let templateLiteral;
     const length = template.elements.length;
     const head = template.elements[0];
     if (length === 1) {
-      templateLiteral = ts24.factory.createNoSubstitutionTemplateLiteral(head.cooked, head.raw);
+      templateLiteral = ts25.factory.createNoSubstitutionTemplateLiteral(head.cooked, head.raw);
     } else {
       const spans = [];
       for (let i = 1; i < length - 1; i++) {
@@ -5058,7 +5147,7 @@ var TypeScriptAstFactory = class {
         if (range !== null) {
           this.setSourceMapRange(middle, range);
         }
-        spans.push(ts24.factory.createTemplateSpan(template.expressions[i - 1], middle));
+        spans.push(ts25.factory.createTemplateSpan(template.expressions[i - 1], middle));
       }
       const resolvedExpression = template.expressions[length - 2];
       const templatePart = template.elements[length - 1];
@@ -5066,28 +5155,28 @@ var TypeScriptAstFactory = class {
       if (templatePart.range !== null) {
         this.setSourceMapRange(templateTail, templatePart.range);
       }
-      spans.push(ts24.factory.createTemplateSpan(resolvedExpression, templateTail));
-      templateLiteral = ts24.factory.createTemplateExpression(ts24.factory.createTemplateHead(head.cooked, head.raw), spans);
+      spans.push(ts25.factory.createTemplateSpan(resolvedExpression, templateTail));
+      templateLiteral = ts25.factory.createTemplateExpression(ts25.factory.createTemplateHead(head.cooked, head.raw), spans);
     }
     if (head.range !== null) {
       this.setSourceMapRange(templateLiteral, head.range);
     }
     return templateLiteral;
   }
-  createThrowStatement = ts24.factory.createThrowStatement;
-  createTypeOfExpression = ts24.factory.createTypeOfExpression;
-  createVoidExpression = ts24.factory.createVoidExpression;
+  createThrowStatement = ts25.factory.createThrowStatement;
+  createTypeOfExpression = ts25.factory.createTypeOfExpression;
+  createVoidExpression = ts25.factory.createVoidExpression;
   createUnaryExpression(operator, operand, isPrefix = true) {
     const token = this.UNARY_OPERATORS[operator];
-    return isPrefix ? ts24.factory.createPrefixUnaryExpression(token, operand) : ts24.factory.createPostfixUnaryExpression(operand, token);
+    return isPrefix ? ts25.factory.createPrefixUnaryExpression(token, operand) : ts25.factory.createPostfixUnaryExpression(operand, token);
   }
   createVariableDeclaration(variableName, initializer, variableType, type) {
-    return ts24.factory.createVariableStatement(void 0, ts24.factory.createVariableDeclarationList([
-      ts24.factory.createVariableDeclaration(variableName, void 0, type ?? void 0, initializer ?? void 0)
+    return ts25.factory.createVariableStatement(void 0, ts25.factory.createVariableDeclarationList([
+      ts25.factory.createVariableDeclaration(variableName, void 0, type ?? void 0, initializer ?? void 0)
     ], this.VAR_TYPES[variableType]));
   }
   createRegularExpressionLiteral(body, flags) {
-    return ts24.factory.createRegularExpressionLiteral(`/${body}/${flags ?? ""}`);
+    return ts25.factory.createRegularExpressionLiteral(`/${body}/${flags ?? ""}`);
   }
   setSourceMapRange(node, sourceMapRange) {
     if (sourceMapRange === null) {
@@ -5095,10 +5184,10 @@ var TypeScriptAstFactory = class {
     }
     const url = sourceMapRange.url;
     if (!this.externalSourceFiles.has(url)) {
-      this.externalSourceFiles.set(url, ts24.createSourceMapSource(url, sourceMapRange.content, (pos) => pos));
+      this.externalSourceFiles.set(url, ts25.createSourceMapSource(url, sourceMapRange.content, (pos) => pos));
     }
     const source = this.externalSourceFiles.get(url);
-    ts24.setSourceMapRange(node, {
+    ts25.setSourceMapRange(node, {
       pos: sourceMapRange.start.offset,
       end: sourceMapRange.end.offset,
       source
@@ -5108,76 +5197,76 @@ var TypeScriptAstFactory = class {
   createBuiltInType(type) {
     switch (type) {
       case "any":
-        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.AnyKeyword);
+        return ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.AnyKeyword);
       case "boolean":
-        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.BooleanKeyword);
+        return ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.BooleanKeyword);
       case "number":
-        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.NumberKeyword);
+        return ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.NumberKeyword);
       case "string":
-        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.StringKeyword);
+        return ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.StringKeyword);
       case "function":
-        return ts24.factory.createTypeReferenceNode(ts24.factory.createIdentifier("Function"));
+        return ts25.factory.createTypeReferenceNode(ts25.factory.createIdentifier("Function"));
       case "never":
-        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.NeverKeyword);
+        return ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.NeverKeyword);
       case "unknown":
-        return ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.UnknownKeyword);
+        return ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.UnknownKeyword);
     }
   }
   createExpressionType(expression, typeParams) {
     const typeName = getEntityTypeFromExpression(expression);
-    return ts24.factory.createTypeReferenceNode(typeName, typeParams ?? void 0);
+    return ts25.factory.createTypeReferenceNode(typeName, typeParams ?? void 0);
   }
   createArrayType(elementType) {
-    return ts24.factory.createArrayTypeNode(elementType);
+    return ts25.factory.createArrayTypeNode(elementType);
   }
   createMapType(valueType) {
-    return ts24.factory.createTypeLiteralNode([
-      ts24.factory.createIndexSignature(void 0, [
-        ts24.factory.createParameterDeclaration(void 0, void 0, "key", void 0, ts24.factory.createKeywordTypeNode(ts24.SyntaxKind.StringKeyword))
+    return ts25.factory.createTypeLiteralNode([
+      ts25.factory.createIndexSignature(void 0, [
+        ts25.factory.createParameterDeclaration(void 0, void 0, "key", void 0, ts25.factory.createKeywordTypeNode(ts25.SyntaxKind.StringKeyword))
       ], valueType)
     ]);
   }
   transplantType(type) {
-    if (typeof type.kind === "number" && typeof type.getSourceFile === "function" && ts24.isTypeNode(type)) {
+    if (typeof type.kind === "number" && typeof type.getSourceFile === "function" && ts25.isTypeNode(type)) {
       return type;
     }
     throw new Error("Attempting to transplant a type node from a non-TypeScript AST: " + type);
   }
 };
 function createTemplateMiddle(cooked, raw) {
-  const node = ts24.factory.createTemplateHead(cooked, raw);
-  node.kind = ts24.SyntaxKind.TemplateMiddle;
+  const node = ts25.factory.createTemplateHead(cooked, raw);
+  node.kind = ts25.SyntaxKind.TemplateMiddle;
   return node;
 }
 function createTemplateTail(cooked, raw) {
-  const node = ts24.factory.createTemplateHead(cooked, raw);
-  node.kind = ts24.SyntaxKind.TemplateTail;
+  const node = ts25.factory.createTemplateHead(cooked, raw);
+  node.kind = ts25.SyntaxKind.TemplateTail;
   return node;
 }
 function attachComments(statement, leadingComments) {
   for (const comment of leadingComments) {
-    const commentKind = comment.multiline ? ts24.SyntaxKind.MultiLineCommentTrivia : ts24.SyntaxKind.SingleLineCommentTrivia;
+    const commentKind = comment.multiline ? ts25.SyntaxKind.MultiLineCommentTrivia : ts25.SyntaxKind.SingleLineCommentTrivia;
     if (comment.multiline) {
-      ts24.addSyntheticLeadingComment(statement, commentKind, comment.toString(), comment.trailingNewline);
+      ts25.addSyntheticLeadingComment(statement, commentKind, comment.toString(), comment.trailingNewline);
     } else {
       for (const line of comment.toString().split("\n")) {
-        ts24.addSyntheticLeadingComment(statement, commentKind, line, comment.trailingNewline);
+        ts25.addSyntheticLeadingComment(statement, commentKind, line, comment.trailingNewline);
       }
     }
   }
 }
 function getEntityTypeFromExpression(expression) {
-  if (ts24.isIdentifier(expression)) {
+  if (ts25.isIdentifier(expression)) {
     return expression;
   }
-  if (ts24.isPropertyAccessExpression(expression)) {
+  if (ts25.isPropertyAccessExpression(expression)) {
     const left = getEntityTypeFromExpression(expression.expression);
-    if (!ts24.isIdentifier(expression.name)) {
+    if (!ts25.isIdentifier(expression.name)) {
       throw new Error(`Unsupported property access for type reference: ${expression.name.text}`);
     }
-    return ts24.factory.createQualifiedName(left, expression.name);
+    return ts25.factory.createQualifiedName(left, expression.name);
   }
-  throw new Error(`Unsupported expression for type reference: ${ts24.SyntaxKind[expression.kind]}`);
+  throw new Error(`Unsupported expression for type reference: ${ts25.SyntaxKind[expression.kind]}`);
 }
 
 // packages/compiler-cli/src/ngtsc/translator/src/typescript_translator.js
@@ -5190,11 +5279,11 @@ function translateStatement(contextFile, statement, imports, options = {}) {
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/comments.js
 import { AbsoluteSourceSpan, CommentTriviaType, ExpressionIdentifier } from "@angular/compiler";
-import ts25 from "typescript";
+import ts26 from "typescript";
 var parseSpanComment = /^(\d+),(\d+)$/;
 function readSpanComment(node, sourceFile = node.getSourceFile()) {
-  return ts25.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
-    if (kind !== ts25.SyntaxKind.MultiLineCommentTrivia) {
+  return ts26.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
+    if (kind !== ts26.SyntaxKind.MultiLineCommentTrivia) {
       return null;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5207,8 +5296,8 @@ function readSpanComment(node, sourceFile = node.getSourceFile()) {
 }
 var IGNORE_FOR_DIAGNOSTICS_MARKER = `${CommentTriviaType.DIAGNOSTIC}:ignore`;
 function hasIgnoreForDiagnosticsMarker(node, sourceFile) {
-  return ts25.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
-    if (kind !== ts25.SyntaxKind.MultiLineCommentTrivia) {
+  return ts26.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
+    if (kind !== ts26.SyntaxKind.MultiLineCommentTrivia) {
       return null;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5281,8 +5370,8 @@ function findAllMatchingNodes(tcb, opts) {
   return results;
 }
 function hasExpressionIdentifier(sourceFile, node, identifier) {
-  return ts25.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
-    if (kind !== ts25.SyntaxKind.MultiLineCommentTrivia) {
+  return ts26.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
+    if (kind !== ts26.SyntaxKind.MultiLineCommentTrivia) {
       return false;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5292,8 +5381,8 @@ function hasExpressionIdentifier(sourceFile, node, identifier) {
 }
 function readDirectiveIdFromComment(sourceFile, node) {
   let id = null;
-  ts25.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
-    if (kind !== ts25.SyntaxKind.MultiLineCommentTrivia) {
+  ts26.forEachTrailingCommentRange(sourceFile.text, node.getEnd(), (pos, end, kind) => {
+    if (kind !== ts26.SyntaxKind.MultiLineCommentTrivia) {
       return;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5362,17 +5451,17 @@ var SymbolKind;
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/dom.js
 import { CUSTOM_ELEMENTS_SCHEMA, DomElementSchemaRegistry, NO_ERRORS_SCHEMA } from "@angular/compiler";
-import ts27 from "typescript";
+import ts28 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/diagnostic.js
-import ts26 from "typescript";
+import ts27 from "typescript";
 function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, relatedMessages, deprecatedDiagInfo) {
   if (mapping.type === "direct") {
     let relatedInformation = [];
     if (relatedMessages !== void 0) {
       for (const relatedMessage of relatedMessages) {
         relatedInformation.push({
-          category: ts26.DiagnosticCategory.Message,
+          category: ts27.DiagnosticCategory.Message,
           code: 0,
           file: relatedMessage.sourceFile ?? mapping.node.getSourceFile(),
           start: relatedMessage.start,
@@ -5409,7 +5498,7 @@ function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, 
       if (relatedMessages !== void 0) {
         for (const relatedMessage of relatedMessages) {
           relatedInformation2.push({
-            category: ts26.DiagnosticCategory.Message,
+            category: ts27.DiagnosticCategory.Message,
             code: 0,
             file: relatedMessage.sourceFile ?? componentSf,
             start: relatedMessage.start,
@@ -5439,7 +5528,7 @@ function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, 
     if (relatedMessages !== void 0) {
       for (const relatedMessage of relatedMessages) {
         relatedInformation.push({
-          category: ts26.DiagnosticCategory.Message,
+          category: ts27.DiagnosticCategory.Message,
           code: 0,
           file: relatedMessage.sourceFile ?? sf,
           start: relatedMessage.start,
@@ -5449,11 +5538,11 @@ function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, 
       }
     }
     let typeForMessage;
-    if (category === ts26.DiagnosticCategory.Warning) {
+    if (category === ts27.DiagnosticCategory.Warning) {
       typeForMessage = "Warning";
-    } else if (category === ts26.DiagnosticCategory.Suggestion) {
+    } else if (category === ts27.DiagnosticCategory.Suggestion) {
       typeForMessage = "Suggestion";
-    } else if (category === ts26.DiagnosticCategory.Message) {
+    } else if (category === ts27.DiagnosticCategory.Message) {
       typeForMessage = "Message";
     } else {
       typeForMessage = "Error";
@@ -5462,7 +5551,7 @@ function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, 
       relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
     }
     relatedInformation.push({
-      category: ts26.DiagnosticCategory.Message,
+      category: ts27.DiagnosticCategory.Message,
       code: 0,
       file: componentSf,
       // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
@@ -5501,13 +5590,13 @@ function parseTemplateAsSourceFile(fileName, template) {
   if (parseTemplateAsSourceFileForTest !== null) {
     return parseTemplateAsSourceFileForTest(fileName, template);
   }
-  return ts26.createSourceFile(
+  return ts27.createSourceFile(
     fileName,
     template,
-    ts26.ScriptTarget.Latest,
+    ts27.ScriptTarget.Latest,
     /* setParentNodes */
     false,
-    ts26.ScriptKind.JSX
+    ts27.ScriptKind.JSX
   );
 }
 
@@ -5551,7 +5640,7 @@ var RegistryDomSchemaChecker = class {
       } else {
         errorMsg += `2. To allow any element add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
       }
-      const diag = makeTemplateDiagnostic(id, mapping, sourceSpanForDiagnostics, ts27.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ELEMENT), errorMsg);
+      const diag = makeTemplateDiagnostic(id, mapping, sourceSpanForDiagnostics, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ELEMENT), errorMsg);
       this._diagnostics.push(diag);
     }
   }
@@ -5559,7 +5648,7 @@ var RegistryDomSchemaChecker = class {
     const report = REGISTRY.validateProperty(name);
     if (report.error) {
       const mapping = this.resolver.getTemplateSourceMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts27.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
       this._diagnostics.push(diag);
       return;
     }
@@ -5579,7 +5668,7 @@ var RegistryDomSchemaChecker = class {
 2. If '${localTagName}' is a Web Component then add 'CUSTOM_ELEMENTS_SCHEMA' to the ${schemas2} of this component to suppress this message.
 3. To allow any property add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
       }
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts27.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMsg);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMsg);
       this._diagnostics.push(diag);
     }
   }
@@ -5598,14 +5687,14 @@ var RegistryDomSchemaChecker = class {
 2. If you're listening to a custom event dispatched by a descendant element, dash-separated event names (e.g. 'my-event') are exempt from this check.
 3. To disable this check entirely, set 'strictUnclaimedEventNames' to false or remove it from the compiler options.`;
     const mapping = this.resolver.getTemplateSourceMapping(id);
-    const diag = makeTemplateDiagnostic(id, mapping, span, ts27.DiagnosticCategory.Error, ngErrorCode(ErrorCode.UNCLAIMED_EVENT_BINDING), errorMsg);
+    const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.UNCLAIMED_EVENT_BINDING), errorMsg);
     this._diagnostics.push(diag);
   }
   checkHostElementProperty(id, element, name, span, schemas) {
     const report = REGISTRY.validateProperty(name);
     if (report.error) {
       const mapping = this.resolver.getHostBindingsMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts27.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
       this._diagnostics.push(diag);
       return;
     }
@@ -5615,7 +5704,7 @@ var RegistryDomSchemaChecker = class {
       }
       const errorMessage = `Can't bind to '${name}' since it isn't a known property of '${tagName}'.`;
       const mapping = this.resolver.getHostBindingsMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts27.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMessage);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMessage);
       this._diagnostics.push(diag);
       break;
     }
@@ -5627,7 +5716,7 @@ import { TcbExpr as TcbExpr3 } from "@angular/compiler";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/reference_emit_environment.js
 import { TcbExpr } from "@angular/compiler";
-import ts28 from "typescript";
+import ts29 from "typescript";
 var ReferenceEmitEnvironment = class {
   importManager;
   refEmitter;
@@ -5661,9 +5750,9 @@ var ReferenceEmitEnvironment = class {
       exportSymbolName: name,
       requestedFile: this.contextFile
     });
-    if (ts28.isIdentifier(importResult)) {
+    if (ts29.isIdentifier(importResult)) {
       return new TcbExpr(importResult.text);
-    } else if (ts28.isIdentifier(importResult.expression)) {
+    } else if (ts29.isIdentifier(importResult.expression)) {
       return new TcbExpr(`${importResult.expression.text}.${importResult.name.text}`);
     }
     throw new Error("Unexpected value returned by import manager");
@@ -5675,10 +5764,10 @@ import { isUnsafeObjectKey, R3Identifiers as R3Identifiers2, TcbExpr as TcbExpr2
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_util.js
 import { R3Identifiers, HOST_BINDING_GUARD_COMMENT_TEXT } from "@angular/compiler";
-import ts31 from "typescript";
+import ts32 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_parameter_emitter.js
-import ts29 from "typescript";
+import ts30 from "typescript";
 var TypeParameterEmitter = class {
   typeParameters;
   reflector;
@@ -5725,11 +5814,11 @@ var TypeParameterEmitter = class {
     return this.typeParameters.map((typeParam) => {
       const constraint = typeParam.constraint !== void 0 ? emitter.emitType(typeParam.constraint) : void 0;
       const defaultType = typeParam.default !== void 0 ? emitter.emitType(typeParam.default) : void 0;
-      return ts29.factory.updateTypeParameterDeclaration(typeParam, typeParam.modifiers, typeParam.name, constraint, defaultType);
+      return ts30.factory.updateTypeParameterDeclaration(typeParam, typeParam.modifiers, typeParam.name, constraint, defaultType);
     });
   }
   resolveTypeReference(type) {
-    const target = ts29.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
+    const target = ts30.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
     const declaration = this.reflector.getDeclarationOfIdentifier(target);
     if (declaration === null || declaration.node === null) {
       return null;
@@ -5755,8 +5844,8 @@ var TypeParameterEmitter = class {
     if (typeNode === null) {
       return null;
     }
-    if (!ts29.isTypeReferenceNode(typeNode)) {
-      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts29.SyntaxKind[typeNode.kind]}.`);
+    if (!ts30.isTypeReferenceNode(typeNode)) {
+      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts30.SyntaxKind[typeNode.kind]}.`);
     }
     return typeNode;
   }
@@ -5766,11 +5855,11 @@ var TypeParameterEmitter = class {
 };
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_print.js
-import ts30 from "typescript";
+import ts31 from "typescript";
 var tempPrinter = null;
 function tempPrint(node, sourceFile) {
-  tempPrinter ??= ts30.createPrinter();
-  return tempPrinter.printNode(ts30.EmitHint.Unspecified, node, sourceFile);
+  tempPrinter ??= ts31.createPrinter();
+  return tempPrinter.printNode(ts31.EmitHint.Unspecified, node, sourceFile);
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_util.js
@@ -5823,7 +5912,7 @@ function getSourceMapping(shimSf, position, resolver, isDiagnosticRequest) {
 }
 function isInHostBindingTcb(node) {
   let current = node;
-  while (current && !ts31.isFunctionDeclaration(current)) {
+  while (current && !ts32.isFunctionDeclaration(current)) {
     if (isHostBindingsBlockGuard(current)) {
       return true;
     }
@@ -5833,14 +5922,14 @@ function isInHostBindingTcb(node) {
 }
 function findTypeCheckBlock(file, id, isDiagnosticRequest) {
   for (const stmt of file.statements) {
-    if (ts31.isFunctionDeclaration(stmt) && getTypeCheckId2(stmt, file, isDiagnosticRequest) === id) {
+    if (ts32.isFunctionDeclaration(stmt) && getTypeCheckId2(stmt, file, isDiagnosticRequest) === id) {
       return stmt;
     }
   }
-  return findNodeInFile(file, (node) => ts31.isFunctionDeclaration(node) && getTypeCheckId2(node, file, isDiagnosticRequest) === id);
+  return findNodeInFile(file, (node) => ts32.isFunctionDeclaration(node) && getTypeCheckId2(node, file, isDiagnosticRequest) === id);
 }
 function findSourceLocation(node, sourceFile, isDiagnosticsRequest) {
-  while (node !== void 0 && !ts31.isFunctionDeclaration(node)) {
+  while (node !== void 0 && !ts32.isFunctionDeclaration(node)) {
     if (hasIgnoreForDiagnosticsMarker(node, sourceFile) && isDiagnosticsRequest) {
       return null;
     }
@@ -5857,7 +5946,7 @@ function findSourceLocation(node, sourceFile, isDiagnosticsRequest) {
   return null;
 }
 function getTypeCheckId2(node, sourceFile, isDiagnosticRequest) {
-  while (!ts31.isFunctionDeclaration(node)) {
+  while (!ts32.isFunctionDeclaration(node)) {
     if (hasIgnoreForDiagnosticsMarker(node, sourceFile) && isDiagnosticRequest) {
       return null;
     }
@@ -5867,8 +5956,8 @@ function getTypeCheckId2(node, sourceFile, isDiagnosticRequest) {
     }
   }
   const start = node.getFullStart();
-  return ts31.forEachLeadingCommentRange(sourceFile.text, start, (pos, end, kind) => {
-    if (kind !== ts31.SyntaxKind.MultiLineCommentTrivia) {
+  return ts32.forEachLeadingCommentRange(sourceFile.text, start, (pos, end, kind) => {
+    if (kind !== ts32.SyntaxKind.MultiLineCommentTrivia) {
       return null;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5893,9 +5982,9 @@ function findNodeInFile(file, predicate) {
     if (predicate(node)) {
       return node;
     }
-    return ts31.forEachChild(node, visit) ?? null;
+    return ts32.forEachChild(node, visit) ?? null;
   };
-  return ts31.forEachChild(file, visit) ?? null;
+  return ts32.forEachChild(file, visit) ?? null;
 }
 function generateTcbTypeParameters(typeParameters, sourceFile) {
   return typeParameters.map((p) => {
@@ -5908,15 +5997,15 @@ function generateTcbTypeParameters(typeParameters, sourceFile) {
   });
 }
 function isHostBindingsBlockGuard(node) {
-  if (!ts31.isIfStatement(node)) {
+  if (!ts32.isIfStatement(node)) {
     return false;
   }
   const expr = node.expression;
-  if (!ts31.isParenthesizedExpression(expr) || expr.expression.kind !== ts31.SyntaxKind.TrueKeyword) {
+  if (!ts32.isParenthesizedExpression(expr) || expr.expression.kind !== ts32.SyntaxKind.TrueKeyword) {
     return false;
   }
   const text = expr.getSourceFile().text;
-  return ts31.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts31.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
+  return ts32.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts32.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_constructor.js
@@ -6071,21 +6160,21 @@ var Environment = class extends ReferenceEmitEnvironment {
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/template_symbol_builder.js
 import { ArrowFunctionIdentifierParameter, AST, ASTWithName, ASTWithSource, Binary, BindingPipe, MatchSource as MatchSource3, PropertyRead, R3Identifiers as R3Identifiers3, SafePropertyRead, TmplAstBoundAttribute, TmplAstBoundEvent, TmplAstElement, TmplAstLetDeclaration, TmplAstReference, TmplAstTemplate, TmplAstTextAttribute, TmplAstVariable, Unary, unwrapWriteTarget } from "@angular/compiler";
-import ts33 from "typescript";
+import ts34 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/ts_util.js
-import ts32 from "typescript";
+import ts33 from "typescript";
 function isAccessExpression(node) {
-  return ts32.isPropertyAccessExpression(node) || ts32.isElementAccessExpression(node);
+  return ts33.isPropertyAccessExpression(node) || ts33.isElementAccessExpression(node);
 }
 function isDirectiveDeclaration(node) {
   const sourceFile = node.getSourceFile();
-  return (ts32.isTypeNode(node) || ts32.isIdentifier(node)) && ts32.isVariableDeclaration(node.parent) && (hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.DIRECTIVE) || hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.HOST_DIRECTIVE));
+  return (ts33.isTypeNode(node) || ts33.isIdentifier(node)) && ts33.isVariableDeclaration(node.parent) && (hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.DIRECTIVE) || hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.HOST_DIRECTIVE));
 }
 function isSymbolAliasOf(firstSymbol, lastSymbol, typeChecker) {
   let currentSymbol = lastSymbol;
   const seenSymbol = /* @__PURE__ */ new Set();
-  while (firstSymbol !== currentSymbol && currentSymbol !== void 0 && currentSymbol.flags & ts32.SymbolFlags.Alias) {
+  while (firstSymbol !== currentSymbol && currentSymbol !== void 0 && currentSymbol.flags & ts33.SymbolFlags.Alias) {
     if (seenSymbol.has(currentSymbol)) {
       break;
     }
@@ -6149,7 +6238,7 @@ var SymbolBuilder = class {
     const elementSourceSpan = element.startSourceSpan ?? element.sourceSpan;
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: elementSourceSpan,
-      filter: ts33.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null) {
       return null;
@@ -6266,10 +6355,10 @@ var SymbolBuilder = class {
       if (!isAccessExpression(n)) {
         return false;
       }
-      if (ts33.isPropertyAccessExpression(n)) {
+      if (ts34.isPropertyAccessExpression(n)) {
         return n.name.getText() === expectedAccess;
       } else {
-        return ts33.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === expectedAccess;
+        return ts34.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === expectedAccess;
       }
     }
     const outputFieldAccesses = findAllMatchingNodes(this.typeCheckBlock, {
@@ -6279,7 +6368,7 @@ var SymbolBuilder = class {
     const bindings = [];
     for (const outputFieldAccess of outputFieldAccesses) {
       if (consumer instanceof TmplAstTemplate || consumer instanceof TmplAstElement) {
-        if (!ts33.isPropertyAccessExpression(outputFieldAccess)) {
+        if (!ts34.isPropertyAccessExpression(outputFieldAccess)) {
           continue;
         }
         const addEventListener = outputFieldAccess.name;
@@ -6294,7 +6383,7 @@ var SymbolBuilder = class {
           tcbTypeLocation: this.getTcbSpanForNode(addEventListener)
         });
       } else {
-        if (!ts33.isElementAccessExpression(outputFieldAccess)) {
+        if (!ts34.isElementAccessExpression(outputFieldAccess)) {
           continue;
         }
         const target = this.getDirectiveSymbolForAccessExpression(outputFieldAccess, consumer);
@@ -6341,7 +6430,7 @@ var SymbolBuilder = class {
         fieldNode = fieldExpr;
         fieldTypeNode = fieldExpr;
         instanceNode = fieldExpr.expression;
-      } else if (ts33.isIdentifier(fieldExpr)) {
+      } else if (ts34.isIdentifier(fieldExpr)) {
         const restrictedField = unwrapRestrictedFieldTempVariable(this.typeCheckBlock, fieldExpr);
         if (restrictedField === null) {
           continue;
@@ -6389,13 +6478,13 @@ var SymbolBuilder = class {
   getSymbolOfVariable(variable) {
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: variable.sourceSpan,
-      filter: ts33.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null) {
       return null;
     }
     let initializerNode = null;
-    if (ts33.isForOfStatement(node.parent.parent)) {
+    if (ts34.isForOfStatement(node.parent.parent)) {
       initializerNode = node;
     } else if (node.initializer !== void 0) {
       initializerNode = node.initializer;
@@ -6423,16 +6512,16 @@ var SymbolBuilder = class {
     }
     let node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: ref.sourceSpan,
-      filter: ts33.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null || node.initializer === void 0) {
       return null;
     }
     let targetNode = node.initializer;
-    if (ts33.isCallExpression(targetNode)) {
+    if (ts34.isCallExpression(targetNode)) {
       return null;
     }
-    if (ts33.isParenthesizedExpression(targetNode) && ts33.isAsExpression(targetNode.expression)) {
+    if (ts34.isParenthesizedExpression(targetNode) && ts34.isAsExpression(targetNode.expression)) {
       targetNode = node.name;
     }
     const targetLocation = {
@@ -6467,7 +6556,7 @@ var SymbolBuilder = class {
   getSymbolOfLetDeclaration(decl) {
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: decl.sourceSpan,
-      filter: ts33.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null || node.initializer === void 0) {
       return null;
@@ -6482,9 +6571,9 @@ var SymbolBuilder = class {
   getSymbolOfPipe(expression) {
     const methodAccessId = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: expression.nameSpan,
-      filter: ts33.isIdentifier
+      filter: ts34.isIdentifier
     });
-    if (methodAccessId === null || !ts33.isPropertyAccessExpression(methodAccessId.parent)) {
+    if (methodAccessId === null || !ts34.isPropertyAccessExpression(methodAccessId.parent)) {
       return null;
     }
     const methodAccess = methodAccessId.parent;
@@ -6527,7 +6616,7 @@ var SymbolBuilder = class {
     if (isPropertyRead || expression instanceof SafePropertyRead) {
       node = findFirstMatchingNode(this.typeCheckBlock, {
         withSpan,
-        filter: ts33.isPropertyAccessExpression
+        filter: ts34.isPropertyAccessExpression
       });
     }
     if (node === null) {
@@ -6540,7 +6629,7 @@ var SymbolBuilder = class {
       });
       if (nameNode !== null) {
         node = nameNode;
-        while (node.parent !== void 0 && (ts33.isParenthesizedExpression(node.parent) || ts33.isNonNullExpression(node.parent) || ts33.isPropertyAccessExpression(node.parent) && node.parent.name === node)) {
+        while (node.parent !== void 0 && (ts34.isParenthesizedExpression(node.parent) || ts34.isNonNullExpression(node.parent) || ts34.isPropertyAccessExpression(node.parent) && node.parent.name === node)) {
           node = node.parent;
         }
       }
@@ -6548,10 +6637,10 @@ var SymbolBuilder = class {
     if (node === null) {
       return null;
     }
-    while (ts33.isParenthesizedExpression(node)) {
+    while (ts34.isParenthesizedExpression(node)) {
       node = node.expression;
     }
-    if (expression instanceof SafePropertyRead && ts33.isConditionalExpression(node)) {
+    if (expression instanceof SafePropertyRead && ts34.isConditionalExpression(node)) {
       return {
         tcbLocation: this.getTcbLocationForNode(node.whenTrue),
         tcbTypeLocation: this.getTcbSpanForNode(node),
@@ -6566,7 +6655,7 @@ var SymbolBuilder = class {
     }
   }
   getTcbSpanForNode(node) {
-    while (ts33.isParenthesizedExpression(node)) {
+    while (ts34.isParenthesizedExpression(node)) {
       node = node.expression;
     }
     return {
@@ -6577,7 +6666,7 @@ var SymbolBuilder = class {
     };
   }
   getTcbLocationForNode(node) {
-    while (ts33.isParenthesizedExpression(node)) {
+    while (ts34.isParenthesizedExpression(node)) {
       node = node.expression;
     }
     return {
@@ -6587,19 +6676,19 @@ var SymbolBuilder = class {
     };
   }
   getTcbPositionForNode(node) {
-    if (ts33.isTypeReferenceNode(node)) {
+    if (ts34.isTypeReferenceNode(node)) {
       return this.getTcbPositionForNode(node.typeName);
-    } else if (ts33.isQualifiedName(node)) {
+    } else if (ts34.isQualifiedName(node)) {
       return node.right.getStart();
-    } else if (ts33.isPropertyAccessExpression(node)) {
+    } else if (ts34.isPropertyAccessExpression(node)) {
       return node.name.getStart();
-    } else if (ts33.isElementAccessExpression(node)) {
+    } else if (ts34.isElementAccessExpression(node)) {
       return node.argumentExpression.getStart();
-    } else if (ts33.isCallExpression(node)) {
+    } else if (ts34.isCallExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
-    } else if (ts33.isAsExpression(node)) {
+    } else if (ts34.isAsExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
-    } else if (ts33.isNonNullExpression(node)) {
+    } else if (ts34.isNonNullExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
     } else {
       return node.getStart();
@@ -6613,13 +6702,13 @@ function sourceSpanEqual(a, b) {
   return a.start.offset === b.start.offset && a.end.offset === b.end.offset;
 }
 function unwrapSignalInputWriteTAccessor(expr) {
-  if (!ts33.isElementAccessExpression(expr) || !ts33.isPropertyAccessExpression(expr.argumentExpression)) {
+  if (!ts34.isElementAccessExpression(expr) || !ts34.isPropertyAccessExpression(expr.argumentExpression)) {
     return null;
   }
-  if (!ts33.isIdentifier(expr.argumentExpression.name) || expr.argumentExpression.name.text !== R3Identifiers3.InputSignalBrandWriteType.name) {
+  if (!ts34.isIdentifier(expr.argumentExpression.name) || expr.argumentExpression.name.text !== R3Identifiers3.InputSignalBrandWriteType.name) {
     return null;
   }
-  if (!ts33.isPropertyAccessExpression(expr.expression) && !ts33.isElementAccessExpression(expr.expression) && !ts33.isIdentifier(expr.expression)) {
+  if (!ts34.isPropertyAccessExpression(expr.expression) && !ts34.isElementAccessExpression(expr.expression) && !ts34.isIdentifier(expr.expression)) {
     throw new Error("Unexpected expression for signal input write type.");
   }
   return {
@@ -6629,16 +6718,16 @@ function unwrapSignalInputWriteTAccessor(expr) {
 }
 function unwrapRestrictedFieldTempVariable(typeCheckBlock, id) {
   const declaration = findVariableDeclaration(typeCheckBlock, id.text);
-  if (declaration === null || declaration.initializer === void 0 || !ts33.isAsExpression(declaration.initializer) || !ts33.isIndexedAccessTypeNode(declaration.initializer.type)) {
+  if (declaration === null || declaration.initializer === void 0 || !ts34.isAsExpression(declaration.initializer) || !ts34.isIndexedAccessTypeNode(declaration.initializer.type)) {
     return null;
   }
   const type = declaration.initializer.type;
   const { indexType } = type;
   let objectType = type.objectType;
-  while (ts33.isParenthesizedTypeNode(objectType)) {
+  while (ts34.isParenthesizedTypeNode(objectType)) {
     objectType = objectType.type;
   }
-  if (!ts33.isTypeQueryNode(objectType) || !ts33.isIdentifier(objectType.exprName) || !ts33.isLiteralTypeNode(indexType) || !ts33.isStringLiteralLike(indexType.literal)) {
+  if (!ts34.isTypeQueryNode(objectType) || !ts34.isIdentifier(objectType.exprName) || !ts34.isLiteralTypeNode(indexType) || !ts34.isStringLiteralLike(indexType.literal)) {
     return null;
   }
   const fieldReference = findRestrictedFieldReference(typeCheckBlock, objectType.exprName.text, indexType.literal.text);
@@ -6658,7 +6747,7 @@ function findRestrictedFieldReference(root, instanceName, fieldName) {
     if (result !== null) {
       return;
     }
-    if (ts33.isTypeQueryNode(node) && ts33.isQualifiedName(node.exprName) && ts33.isIdentifier(node.exprName.left) && node.exprName.left.text === instanceName && node.exprName.right.text === fieldName) {
+    if (ts34.isTypeQueryNode(node) && ts34.isQualifiedName(node.exprName) && ts34.isIdentifier(node.exprName.left) && node.exprName.left.text === instanceName && node.exprName.right.text === fieldName) {
       result = node.exprName;
       return;
     }
@@ -6673,7 +6762,7 @@ function findVariableDeclaration(root, name) {
     if (result !== null) {
       return;
     }
-    if (ts33.isVariableDeclaration(node) && ts33.isIdentifier(node.name) && node.name.text === name) {
+    if (ts34.isVariableDeclaration(node) && ts34.isIdentifier(node.name) && node.name.text === name) {
       result = node;
       return;
     }
@@ -6728,6 +6817,8 @@ export {
   isAliasImportDeclaration,
   attachDefaultImportDeclaration,
   getDefaultImportDeclaration,
+  attachAliasImportDeclaration,
+  getAliasImportDeclaration,
   DefaultImportTracker,
   ClassMemberKind,
   ClassMemberAccessLevel,
@@ -6740,6 +6831,7 @@ export {
   filterToMembersWithDecorator,
   reflectClassMember,
   reflectObjectLiteral,
+  getContainingImportDeclaration,
   DeferredSymbolTracker,
   ImportedSymbolsTracker,
   LocalCompilationExtraImportsTracker,
@@ -6814,4 +6906,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-MTGRZ4Y6.js.map
+//# sourceMappingURL=chunk-GRRTTIKO.js.map

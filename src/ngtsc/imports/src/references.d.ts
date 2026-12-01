@@ -39,6 +39,7 @@ export declare class Reference<T extends ts.Node = ts.Node> {
      */
     readonly bestGuessOwningModule: OwningModule | null;
     private identifiers;
+    private expressions;
     /**
      * Indicates that the Reference was created synthetically, not as a result of natural value
      * resolution.
@@ -75,10 +76,20 @@ export declare class Reference<T extends ts.Node = ts.Node> {
      */
     addIdentifier(identifier: ts.Identifier): void;
     /**
+     * Record a module-scoped `ns.Foo` property access on a namespace import by which it's valid to
+     * refer to this node within its source file.
+     */
+    addExpression(expr: ts.PropertyAccessExpression): void;
+    /**
      * Get a `ts.Identifier` within this `Reference` that can be used to refer within the context of a
      * given `ts.SourceFile`, if any.
      */
     getIdentityIn(context: ts.SourceFile): ts.Identifier | null;
+    /**
+     * Get a `ts.Expression` (either a local `ts.Identifier` or a recorded namespace property access
+     * expression) within this `Reference` that can be used to refer to it in `context`, if any.
+     */
+    getExpressionIn(context: ts.SourceFile): ts.Identifier | ts.PropertyAccessExpression | null;
     /**
      * Get a `ts.Identifier` for this `Reference` that exists within the given expression.
      *

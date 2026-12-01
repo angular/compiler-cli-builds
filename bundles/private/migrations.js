@@ -5,7 +5,7 @@
 import {
   DiagnosticCategoryLabel,
   NgCompiler
-} from "../chunk-VVBJTY4M.js";
+} from "../chunk-IS6WXG2D.js";
 import {
   CompilationMode,
   createForwardRefResolver,
@@ -17,7 +17,7 @@ import {
   parseDecoratorInputTransformFunction,
   queryDecoratorNames,
   unwrapExpression
-} from "../chunk-Y552PRKN.js";
+} from "../chunk-CRK4IH33.js";
 import {
   DtsMetadataReader,
   DynamicValue,
@@ -34,7 +34,7 @@ import {
   TypeScriptReflectionHost,
   getRootDirs,
   reflectObjectLiteral
-} from "../chunk-MTGRZ4Y6.js";
+} from "../chunk-GRRTTIKO.js";
 import "../chunk-JSEB7RQH.js";
 import "../chunk-2RWOSWE5.js";
 import {
