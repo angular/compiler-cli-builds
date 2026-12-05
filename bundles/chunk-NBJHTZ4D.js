@@ -27,7 +27,7 @@ import {
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.0+sha-0f91200";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.0+sha-6d706a2";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
@@ -5711,63 +5711,12 @@ var RegistryDomSchemaChecker = class {
   }
 };
 
-// packages/compiler-cli/src/ngtsc/typecheck/src/environment.js
-import { TcbExpr as TcbExpr3 } from "@angular/compiler";
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/reference_emit_environment.js
-import { TcbExpr } from "@angular/compiler";
-import ts29 from "typescript";
-var ReferenceEmitEnvironment = class {
-  importManager;
-  refEmitter;
-  contextFile;
-  constructor(importManager, refEmitter, contextFile) {
-    this.importManager = importManager;
-    this.refEmitter = refEmitter;
-    this.contextFile = contextFile;
-  }
-  canReferenceType(ref, flags = ImportFlags.NoAliasing | ImportFlags.AllowTypeImports | ImportFlags.AllowRelativeDtsImports) {
-    const result = this.refEmitter.emit(ref, this.contextFile, flags);
-    return result.kind === ReferenceEmitKind.Success;
-  }
-  /**
-   * Generates a `TcbExpr` from a `TcbReferenceMetadata` object.
-   */
-  referenceTcbValue(ref) {
-    if (ref.unexportedDiagnostic !== null || ref.isLocal || ref.moduleName === null) {
-      if (ref.unexportedDiagnostic !== null) {
-        throw new FatalDiagnosticError(ErrorCode.IMPORT_GENERATION_FAILURE, this.contextFile, makeDiagnosticChain(`Unable to import symbol ${ref.name}.`, [
-          makeDiagnosticChain(ref.unexportedDiagnostic)
-        ]));
-      }
-      return new TcbExpr(ref.name);
-    }
-    return this.referenceExternalSymbol(ref.moduleName, ref.name);
-  }
-  referenceExternalSymbol(moduleName, name) {
-    const importResult = this.importManager.addImport({
-      exportModuleSpecifier: moduleName,
-      exportSymbolName: name,
-      requestedFile: this.contextFile
-    });
-    if (ts29.isIdentifier(importResult)) {
-      return new TcbExpr(importResult.text);
-    } else if (ts29.isIdentifier(importResult.expression)) {
-      return new TcbExpr(`${importResult.expression.text}.${importResult.name.text}`);
-    }
-    throw new Error("Unexpected value returned by import manager");
-  }
-};
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/type_constructor.js
-import { isUnsafeObjectKey, R3Identifiers as R3Identifiers2, TcbExpr as TcbExpr2 } from "@angular/compiler";
-
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_util.js
 import { R3Identifiers, HOST_BINDING_GUARD_COMMENT_TEXT } from "@angular/compiler";
-import ts32 from "typescript";
+import ts31 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_parameter_emitter.js
-import ts30 from "typescript";
+import ts29 from "typescript";
 var TypeParameterEmitter = class {
   typeParameters;
   reflector;
@@ -5814,11 +5763,11 @@ var TypeParameterEmitter = class {
     return this.typeParameters.map((typeParam) => {
       const constraint = typeParam.constraint !== void 0 ? emitter.emitType(typeParam.constraint) : void 0;
       const defaultType = typeParam.default !== void 0 ? emitter.emitType(typeParam.default) : void 0;
-      return ts30.factory.updateTypeParameterDeclaration(typeParam, typeParam.modifiers, typeParam.name, constraint, defaultType);
+      return ts29.factory.updateTypeParameterDeclaration(typeParam, typeParam.modifiers, typeParam.name, constraint, defaultType);
     });
   }
   resolveTypeReference(type) {
-    const target = ts30.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
+    const target = ts29.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
     const declaration = this.reflector.getDeclarationOfIdentifier(target);
     if (declaration === null || declaration.node === null) {
       return null;
@@ -5844,8 +5793,8 @@ var TypeParameterEmitter = class {
     if (typeNode === null) {
       return null;
     }
-    if (!ts30.isTypeReferenceNode(typeNode)) {
-      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts30.SyntaxKind[typeNode.kind]}.`);
+    if (!ts29.isTypeReferenceNode(typeNode)) {
+      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts29.SyntaxKind[typeNode.kind]}.`);
     }
     return typeNode;
   }
@@ -5855,11 +5804,11 @@ var TypeParameterEmitter = class {
 };
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_print.js
-import ts31 from "typescript";
+import ts30 from "typescript";
 var tempPrinter = null;
 function tempPrint(node, sourceFile) {
-  tempPrinter ??= ts31.createPrinter();
-  return tempPrinter.printNode(ts31.EmitHint.Unspecified, node, sourceFile);
+  tempPrinter ??= ts30.createPrinter();
+  return tempPrinter.printNode(ts30.EmitHint.Unspecified, node, sourceFile);
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_util.js
@@ -5912,7 +5861,7 @@ function getSourceMapping(shimSf, position, resolver, isDiagnosticRequest) {
 }
 function isInHostBindingTcb(node) {
   let current = node;
-  while (current && !ts32.isFunctionDeclaration(current)) {
+  while (current && !ts31.isFunctionDeclaration(current)) {
     if (isHostBindingsBlockGuard(current)) {
       return true;
     }
@@ -5922,14 +5871,14 @@ function isInHostBindingTcb(node) {
 }
 function findTypeCheckBlock(file, id, isDiagnosticRequest) {
   for (const stmt of file.statements) {
-    if (ts32.isFunctionDeclaration(stmt) && getTypeCheckId2(stmt, file, isDiagnosticRequest) === id) {
+    if (ts31.isFunctionDeclaration(stmt) && getTypeCheckId2(stmt, file, isDiagnosticRequest) === id) {
       return stmt;
     }
   }
-  return findNodeInFile(file, (node) => ts32.isFunctionDeclaration(node) && getTypeCheckId2(node, file, isDiagnosticRequest) === id);
+  return findNodeInFile(file, (node) => ts31.isFunctionDeclaration(node) && getTypeCheckId2(node, file, isDiagnosticRequest) === id);
 }
 function findSourceLocation(node, sourceFile, isDiagnosticsRequest) {
-  while (node !== void 0 && !ts32.isFunctionDeclaration(node)) {
+  while (node !== void 0 && !ts31.isFunctionDeclaration(node)) {
     if (hasIgnoreForDiagnosticsMarker(node, sourceFile) && isDiagnosticsRequest) {
       return null;
     }
@@ -5946,7 +5895,7 @@ function findSourceLocation(node, sourceFile, isDiagnosticsRequest) {
   return null;
 }
 function getTypeCheckId2(node, sourceFile, isDiagnosticRequest) {
-  while (!ts32.isFunctionDeclaration(node)) {
+  while (!ts31.isFunctionDeclaration(node)) {
     if (hasIgnoreForDiagnosticsMarker(node, sourceFile) && isDiagnosticRequest) {
       return null;
     }
@@ -5956,8 +5905,8 @@ function getTypeCheckId2(node, sourceFile, isDiagnosticRequest) {
     }
   }
   const start = node.getFullStart();
-  return ts32.forEachLeadingCommentRange(sourceFile.text, start, (pos, end, kind) => {
-    if (kind !== ts32.SyntaxKind.MultiLineCommentTrivia) {
+  return ts31.forEachLeadingCommentRange(sourceFile.text, start, (pos, end, kind) => {
+    if (kind !== ts31.SyntaxKind.MultiLineCommentTrivia) {
       return null;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5982,9 +5931,9 @@ function findNodeInFile(file, predicate) {
     if (predicate(node)) {
       return node;
     }
-    return ts32.forEachChild(node, visit) ?? null;
+    return ts31.forEachChild(node, visit) ?? null;
   };
-  return ts32.forEachChild(file, visit) ?? null;
+  return ts31.forEachChild(file, visit) ?? null;
 }
 function generateTcbTypeParameters(typeParameters, sourceFile) {
   return typeParameters.map((p) => {
@@ -5997,18 +5946,67 @@ function generateTcbTypeParameters(typeParameters, sourceFile) {
   });
 }
 function isHostBindingsBlockGuard(node) {
-  if (!ts32.isIfStatement(node)) {
+  if (!ts31.isIfStatement(node)) {
     return false;
   }
   const expr = node.expression;
-  if (!ts32.isParenthesizedExpression(expr) || expr.expression.kind !== ts32.SyntaxKind.TrueKeyword) {
+  if (!ts31.isParenthesizedExpression(expr) || expr.expression.kind !== ts31.SyntaxKind.TrueKeyword) {
     return false;
   }
   const text = expr.getSourceFile().text;
-  return ts32.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts32.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
+  return ts31.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts31.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
 }
 
+// packages/compiler-cli/src/ngtsc/typecheck/src/environment.js
+import { TcbExpr as TcbExpr3 } from "@angular/compiler";
+
+// packages/compiler-cli/src/ngtsc/typecheck/src/reference_emit_environment.js
+import { TcbExpr } from "@angular/compiler";
+import ts32 from "typescript";
+var ReferenceEmitEnvironment = class {
+  importManager;
+  refEmitter;
+  contextFile;
+  constructor(importManager, refEmitter, contextFile) {
+    this.importManager = importManager;
+    this.refEmitter = refEmitter;
+    this.contextFile = contextFile;
+  }
+  canReferenceType(ref, flags = ImportFlags.NoAliasing | ImportFlags.AllowTypeImports | ImportFlags.AllowRelativeDtsImports) {
+    const result = this.refEmitter.emit(ref, this.contextFile, flags);
+    return result.kind === ReferenceEmitKind.Success;
+  }
+  /**
+   * Generates a `TcbExpr` from a `TcbReferenceMetadata` object.
+   */
+  referenceTcbValue(ref) {
+    if (ref.unexportedDiagnostic !== null || ref.isLocal || ref.moduleName === null) {
+      if (ref.unexportedDiagnostic !== null) {
+        throw new FatalDiagnosticError(ErrorCode.IMPORT_GENERATION_FAILURE, this.contextFile, makeDiagnosticChain(`Unable to import symbol ${ref.name}.`, [
+          makeDiagnosticChain(ref.unexportedDiagnostic)
+        ]));
+      }
+      return new TcbExpr(ref.name);
+    }
+    return this.referenceExternalSymbol(ref.moduleName, ref.name);
+  }
+  referenceExternalSymbol(moduleName, name) {
+    const importResult = this.importManager.addImport({
+      exportModuleSpecifier: moduleName,
+      exportSymbolName: name,
+      requestedFile: this.contextFile
+    });
+    if (ts32.isIdentifier(importResult)) {
+      return new TcbExpr(importResult.text);
+    } else if (ts32.isIdentifier(importResult.expression)) {
+      return new TcbExpr(`${importResult.expression.text}.${importResult.name.text}`);
+    }
+    throw new Error("Unexpected value returned by import manager");
+  }
+};
+
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_constructor.js
+import { isUnsafeObjectKey, R3Identifiers as R3Identifiers2, TcbExpr as TcbExpr2 } from "@angular/compiler";
 function generateTypeCtorDeclarationFn(env, meta, nodeTypeRef, typeParams) {
   const typeArgs = generateGenericArgs(typeParams);
   const typeRefWithGenerics = `${nodeTypeRef.print()}${typeArgs}`;
@@ -6865,6 +6863,8 @@ export {
   translateExpression,
   translateStatement,
   ExpressionIdentifier,
+  readSpanComment,
+  hasIgnoreForDiagnosticsMarker,
   findFirstMatchingNode,
   findAllMatchingNodes,
   hasExpressionIdentifier,
@@ -6884,7 +6884,9 @@ export {
   TcbInliningRequirement,
   requiresInlineTypeCheckBlock,
   getSourceMapping,
+  isInHostBindingTcb,
   findTypeCheckBlock,
+  findSourceLocation,
   ensureTypeCheckFilePreparationImports,
   generateTcbTypeParameters,
   generateInlineTypeCtor,
@@ -6906,4 +6908,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-GRRTTIKO.js.map
+//# sourceMappingURL=chunk-NBJHTZ4D.js.map

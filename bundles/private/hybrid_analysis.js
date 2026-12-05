@@ -18,9 +18,15 @@ import {
   RegistryDomSchemaChecker,
   SymbolBuilder,
   SymbolKind,
+  findAllMatchingNodes,
   findFirstMatchingNode,
-  hasExpressionIdentifier
-} from "../chunk-GRRTTIKO.js";
+  findSourceLocation,
+  findTypeCheckBlock,
+  hasExpressionIdentifier,
+  hasIgnoreForDiagnosticsMarker,
+  isInHostBindingTcb,
+  readSpanComment
+} from "../chunk-NBJHTZ4D.js";
 import {
   ErrorCode,
   validateAndRewriteCoreSymbol
@@ -42,10 +48,16 @@ export {
   SymbolBuilder,
   SymbolKind,
   extractHmrDependenciesFromOutput,
+  findAllMatchingNodes,
   findFirstMatchingNode,
+  findSourceLocation,
+  findTypeCheckBlock,
   generateIndexerAnalysis as generateAnalysis,
   getIndexerTemplateIdentifiers as getTemplateIdentifiers,
   hasExpressionIdentifier,
+  hasIgnoreForDiagnosticsMarker,
+  isInHostBindingTcb,
+  readSpanComment,
   validateAndRewriteCoreSymbol
 };
 /**

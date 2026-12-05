@@ -49,7 +49,7 @@ import {
   tryParseInitializerApi,
   untagAllTsFiles,
   wrapTypeReference
-} from "./chunk-CRK4IH33.js";
+} from "./chunk-FN23MW3K.js";
 import {
   AbsoluteModuleStrategy,
   AliasStrategy,
@@ -97,7 +97,7 @@ import {
   reflectObjectLiteral,
   relativePathBetween,
   toUnredirectedSourceFile
-} from "./chunk-GRRTTIKO.js";
+} from "./chunk-NBJHTZ4D.js";
 import {
   ErrorCode
 } from "./chunk-JSEB7RQH.js";
@@ -5391,4 +5391,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-IS6WXG2D.js.map
+//# sourceMappingURL=chunk-EZDO2MDF.js.map

@@ -26,7 +26,7 @@ import {
   isTsDiagnostic,
   performCompilation,
   readConfiguration
-} from "./chunk-D3TPLRZB.js";
+} from "./chunk-VWU7VXPI.js";
 import {
   ConsoleLogger,
   LogLevel
@@ -46,7 +46,7 @@ import {
   incrementalFromStateTicket,
   isDocEntryWithSourceInfo,
   resourceChangeTicket
-} from "./chunk-IS6WXG2D.js";
+} from "./chunk-EZDO2MDF.js";
 import {
   ActivePerfRecorder,
   InliningMode,
@@ -57,7 +57,7 @@ import {
   getDownlevelDecoratorsTransform,
   getInitializerApiJitTransform,
   isShim
-} from "./chunk-CRK4IH33.js";
+} from "./chunk-FN23MW3K.js";
 import {
   CompletionKind,
   Environment,
@@ -71,15 +71,21 @@ import {
   RegistryDomSchemaChecker,
   SymbolBuilder,
   SymbolKind,
+  findAllMatchingNodes,
   findFirstMatchingNode,
+  findSourceLocation,
+  findTypeCheckBlock,
   getRootDirs,
   hasExpressionIdentifier,
+  hasIgnoreForDiagnosticsMarker,
   isExternalResource,
   isFatalDiagnosticError,
+  isInHostBindingTcb,
   isLocalCompilationDiagnostics,
   isNamedClassDeclaration,
-  ngErrorCode
-} from "./chunk-GRRTTIKO.js";
+  ngErrorCode,
+  readSpanComment
+} from "./chunk-NBJHTZ4D.js";
 import {
   ErrorCode,
   validateAndRewriteCoreSymbol
@@ -114,7 +120,7 @@ import "./chunk-IEBNHER4.js";
 
 // packages/compiler-cli/src/version.js
 import { Version } from "@angular/compiler";
-var VERSION = new Version("22.4.0-next.0+sha-0f91200");
+var VERSION = new Version("22.4.0-next.0+sha-6d706a2");
 
 // packages/compiler-cli/private/tooling.js
 var GLOBAL_DEFS_FOR_TERSER = {
@@ -271,7 +277,10 @@ export {
   dirname,
   exitCodeFromResult,
   extractHmrDependenciesFromOutput,
+  findAllMatchingNodes,
   findFirstMatchingNode,
+  findSourceLocation,
+  findTypeCheckBlock,
   formatDiagnostics,
   freshCompilationTicket,
   generateIndexerAnalysis as generateAnalysis,
@@ -283,10 +292,12 @@ export {
   getSourceFileOrError,
   getIndexerTemplateIdentifiers as getTemplateIdentifiers,
   hasExpressionIdentifier,
+  hasIgnoreForDiagnosticsMarker,
   incrementalFromCompilerTicket,
   isDocEntryWithSourceInfo,
   isExternalResource,
   isFatalDiagnosticError,
+  isInHostBindingTcb,
   isLocalCompilationDiagnostics,
   isLocalRelativePath,
   isNamedClassDeclaration,
@@ -298,6 +309,7 @@ export {
   ngErrorCode,
   performCompilation,
   readConfiguration,
+  readSpanComment,
   relative,
   relativeFrom,
   resolve,
