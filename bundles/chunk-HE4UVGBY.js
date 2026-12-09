@@ -12838,7 +12838,7 @@ var ComponentDecoratorHandler = class {
       isPoisoned = true;
     } else if (rawImports || rawDeferredImports || rawForeignImports) {
       const importDiagnostics = [];
-      if (rawForeignImports && !this.emitDeclarationOnly) {
+      if (rawForeignImports) {
         const { foreignImports: imports, diagnostics: diagnostics2 } = extractForeignImportsFromAst(rawForeignImports);
         importDiagnostics.push(...diagnostics2);
         foreignImports = imports;
@@ -14841,4 +14841,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-FN23MW3K.js.map
+//# sourceMappingURL=chunk-HE4UVGBY.js.map
