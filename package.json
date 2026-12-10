@@ -1,6 +1,6 @@
 {
   "name": "@angular/compiler-cli",
-  "version": "22.4.0-next.0+sha-a1cf1cb",
+  "version": "22.4.0-next.1+sha-ae9d1a4",
   "description": "Angular - the compiler CLI for Node.js",
   "typings": "index.d.ts",
   "bin": {
@@ -44,7 +44,7 @@
     "@types/convert-source-map": "^2.0.0"
   },
   "peerDependencies": {
-    "@angular/compiler": "22.4.0-next.0+sha-a1cf1cb",
+    "@angular/compiler": "22.4.0-next.1+sha-ae9d1a4",
     "typescript": ">=6.0 <6.1"
   },
   "peerDependenciesMeta": {
