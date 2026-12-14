@@ -10,7 +10,7 @@ import {
 import {
   Context,
   ExpressionTranslatorVisitor
-} from "./chunk-2RWOSWE5.js";
+} from "./chunk-OLDMI3RF.js";
 import {
   LogicalProjectPath,
   absoluteFrom,
@@ -27,7 +27,7 @@ import {
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.1+sha-5dd2c45";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.1+sha-5972b02";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
@@ -6908,4 +6908,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-NBJHTZ4D.js.map
+//# sourceMappingURL=chunk-XUIG55P3.js.map

@@ -26,7 +26,7 @@ import {
   isTsDiagnostic,
   performCompilation,
   readConfiguration
-} from "./chunk-KM2TLXEW.js";
+} from "./chunk-K7RHBBOX.js";
 import {
   ConsoleLogger,
   LogLevel
@@ -46,7 +46,7 @@ import {
   incrementalFromStateTicket,
   isDocEntryWithSourceInfo,
   resourceChangeTicket
-} from "./chunk-UJVQW4XA.js";
+} from "./chunk-ZMH3CT7H.js";
 import {
   ActivePerfRecorder,
   InliningMode,
@@ -57,7 +57,7 @@ import {
   getDownlevelDecoratorsTransform,
   getInitializerApiJitTransform,
   isShim
-} from "./chunk-HE4UVGBY.js";
+} from "./chunk-56SUE6C3.js";
 import {
   CompletionKind,
   Environment,
@@ -85,12 +85,12 @@ import {
   isNamedClassDeclaration,
   ngErrorCode,
   readSpanComment
-} from "./chunk-NBJHTZ4D.js";
+} from "./chunk-XUIG55P3.js";
 import {
   ErrorCode,
   validateAndRewriteCoreSymbol
 } from "./chunk-JSEB7RQH.js";
-import "./chunk-2RWOSWE5.js";
+import "./chunk-OLDMI3RF.js";
 import {
   InvalidFileSystem,
   LogicalFileSystem,
@@ -120,7 +120,7 @@ import "./chunk-IEBNHER4.js";
 
 // packages/compiler-cli/src/version.js
 import { Version } from "@angular/compiler";
-var VERSION = new Version("22.4.0-next.1+sha-5dd2c45");
+var VERSION = new Version("22.4.0-next.1+sha-5972b02");
 
 // packages/compiler-cli/private/tooling.js
 var GLOBAL_DEFS_FOR_TERSER = {

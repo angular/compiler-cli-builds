@@ -86,7 +86,7 @@ var ExpressionTranslatorVisitor = class {
   }
   visitDeclareVarStmt(stmt, context) {
     const varType = this.downlevelVariableDeclarations ? "var" : stmt.hasModifier(o.StmtModifier.Final) ? "const" : "let";
-    return this.attachComments(this.factory.createVariableDeclaration(stmt.name, stmt.value?.visitExpression(this, context.withExpressionMode), varType, stmt.type?.visitType(this, context)), stmt.leadingComments);
+    return this.attachComments(this.setSourceMapRange(this.factory.createVariableDeclaration(stmt.name, stmt.value?.visitExpression(this, context.withExpressionMode), varType, stmt.type?.visitType(this, context)), stmt.sourceSpan), stmt.leadingComments);
   }
   visitDeclareFunctionStmt(stmt, context) {
     return this.attachComments(this.factory.createFunctionDeclaration(stmt.name, this.translateParams(stmt.params, context), this.factory.createBlock(this.visitStatements(stmt.statements, context.withStatementMode)), stmt.type?.visitType(this, context) ?? null), stmt.leadingComments);
@@ -376,4 +376,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-2RWOSWE5.js.map
+//# sourceMappingURL=chunk-OLDMI3RF.js.map

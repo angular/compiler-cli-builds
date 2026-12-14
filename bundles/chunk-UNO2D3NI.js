@@ -8,7 +8,7 @@ import {
 import {
   Context,
   ExpressionTranslatorVisitor
-} from "./chunk-2RWOSWE5.js";
+} from "./chunk-OLDMI3RF.js";
 
 // packages/compiler-cli/linker/src/fatal_linker_error.js
 var FatalLinkerError = class extends Error {
@@ -457,7 +457,7 @@ import semver2 from "semver";
 // packages/compiler-cli/linker/src/file_linker/partial_linkers/util.js
 import { createMayBeForwardRefExpression, outputAst as o2 } from "@angular/compiler";
 import semver from "semver";
-var PLACEHOLDER_VERSION = "22.4.0-next.1+sha-5dd2c45";
+var PLACEHOLDER_VERSION = "22.4.0-next.1+sha-5972b02";
 function wrapReference(wrapped) {
   return { value: wrapped, type: wrapped };
 }
@@ -1409,4 +1409,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-BKQXESAJ.js.map
+//# sourceMappingURL=chunk-UNO2D3NI.js.map

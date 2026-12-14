@@ -10,9 +10,9 @@ import {
   assert,
   isFatalLinkerError,
   needsLinking
-} from "../chunk-BKQXESAJ.js";
+} from "../chunk-UNO2D3NI.js";
 import "../chunk-Y5V7YWTG.js";
-import "../chunk-2RWOSWE5.js";
+import "../chunk-OLDMI3RF.js";
 import "../chunk-IEBNHER4.js";
 export {
   DEFAULT_LINKER_OPTIONS,
