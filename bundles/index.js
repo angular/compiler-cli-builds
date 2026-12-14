@@ -3,15 +3,6 @@
       const require = __cjsCompatRequire(import.meta.url);
     
 import {
-  AbsoluteSourceSpan,
-  IdentifierKind,
-  IndexingContext,
-  PotentialTopLevelReadsVisitor,
-  extractHmrDependenciesFromOutput,
-  generateIndexerAnalysis,
-  getIndexerTemplateIdentifiers
-} from "./chunk-5IEYX442.js";
-import {
   DEFAULT_ERROR_CODE,
   EmitFlags,
   NgtscProgram,
@@ -26,7 +17,7 @@ import {
   isTsDiagnostic,
   performCompilation,
   readConfiguration
-} from "./chunk-K7RHBBOX.js";
+} from "./chunk-5ELBOBV7.js";
 import {
   ConsoleLogger,
   LogLevel
@@ -46,7 +37,7 @@ import {
   incrementalFromStateTicket,
   isDocEntryWithSourceInfo,
   resourceChangeTicket
-} from "./chunk-ZMH3CT7H.js";
+} from "./chunk-SYI36BKJ.js";
 import {
   ActivePerfRecorder,
   InliningMode,
@@ -57,18 +48,16 @@ import {
   getDownlevelDecoratorsTransform,
   getInitializerApiJitTransform,
   isShim
-} from "./chunk-56SUE6C3.js";
+} from "./chunk-RJJAHHCC.js";
 import {
   CompletionKind,
-  Environment,
+  ErrorCode,
   ExpressionIdentifier,
-  ImportManager,
   MetaKind,
   OptimizeFor,
   PotentialImportKind,
   PotentialImportMode,
   Reference,
-  RegistryDomSchemaChecker,
   SymbolBuilder,
   SymbolKind,
   findAllMatchingNodes,
@@ -85,11 +74,7 @@ import {
   isNamedClassDeclaration,
   ngErrorCode,
   readSpanComment
-} from "./chunk-XUIG55P3.js";
-import {
-  ErrorCode,
-  validateAndRewriteCoreSymbol
-} from "./chunk-JSEB7RQH.js";
+} from "./chunk-OM2CJ6KU.js";
 import "./chunk-OLDMI3RF.js";
 import {
   InvalidFileSystem,
@@ -120,7 +105,7 @@ import "./chunk-IEBNHER4.js";
 
 // packages/compiler-cli/src/version.js
 import { Version } from "@angular/compiler";
-var VERSION = new Version("22.4.0-next.1+sha-bdcd28d");
+var VERSION = new Version("22.4.0-next.1+sha-a448184");
 
 // packages/compiler-cli/private/tooling.js
 var GLOBAL_DEFS_FOR_TERSER = {
@@ -222,7 +207,6 @@ var NgTscPlugin = class {
 // packages/compiler-cli/index.ts
 setFileSystem(new NodeJSFileSystem());
 export {
-  AbsoluteSourceSpan,
   CompletionKind,
   ConsoleLogger,
   DEFAULT_ERROR_CODE,
@@ -230,14 +214,10 @@ export {
   DocsExtractor,
   EmitFlags,
   EntryType,
-  Environment,
   ErrorCode,
   ExpressionIdentifier,
   GLOBAL_DEFS_FOR_TERSER,
   GLOBAL_DEFS_FOR_TERSER_WITH_AOT,
-  IdentifierKind,
-  ImportManager,
-  IndexingContext,
   InliningMode,
   InvalidFileSystem,
   LogLevel,
@@ -255,9 +235,7 @@ export {
   PerfPhase,
   PotentialImportKind,
   PotentialImportMode,
-  PotentialTopLevelReadsVisitor,
   Reference,
-  RegistryDomSchemaChecker,
   SOURCE,
   SymbolBuilder,
   SymbolKind,
@@ -276,21 +254,18 @@ export {
   defaultGatherDiagnostics,
   dirname,
   exitCodeFromResult,
-  extractHmrDependenciesFromOutput,
   findAllMatchingNodes,
   findFirstMatchingNode,
   findSourceLocation,
   findTypeCheckBlock,
   formatDiagnostics,
   freshCompilationTicket,
-  generateIndexerAnalysis as generateAnalysis,
   getAngularDecorators,
   getDownlevelDecoratorsTransform,
   getFileSystem,
   getInitializerApiJitTransform,
   getRootDirs,
   getSourceFileOrError,
-  getIndexerTemplateIdentifiers as getTemplateIdentifiers,
   hasExpressionIdentifier,
   hasIgnoreForDiagnosticsMarker,
   incrementalFromCompilerTicket,
@@ -315,8 +290,7 @@ export {
   resolve,
   resourceChangeTicket,
   setFileSystem,
-  toRelativeImport,
-  validateAndRewriteCoreSymbol
+  toRelativeImport
 };
 /**
  * @license

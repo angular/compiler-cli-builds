@@ -3,19 +3,7 @@
       const require = __cjsCompatRequire(import.meta.url);
     
 import {
-  AbsoluteSourceSpan,
-  IdentifierKind,
-  IndexingContext,
-  PotentialTopLevelReadsVisitor,
-  extractHmrDependenciesFromOutput,
-  generateIndexerAnalysis,
-  getIndexerTemplateIdentifiers
-} from "../chunk-5IEYX442.js";
-import {
-  Environment,
   ExpressionIdentifier,
-  ImportManager,
-  RegistryDomSchemaChecker,
   SymbolBuilder,
   SymbolKind,
   findAllMatchingNodes,
@@ -26,39 +14,23 @@ import {
   hasIgnoreForDiagnosticsMarker,
   isInHostBindingTcb,
   readSpanComment
-} from "../chunk-XUIG55P3.js";
-import {
-  ErrorCode,
-  validateAndRewriteCoreSymbol
-} from "../chunk-JSEB7RQH.js";
+} from "../chunk-OM2CJ6KU.js";
 import "../chunk-OLDMI3RF.js";
 import "../chunk-UTWH365F.js";
 import "../chunk-KWAGEHJJ.js";
 import "../chunk-IEBNHER4.js";
 export {
-  AbsoluteSourceSpan,
-  Environment,
-  ErrorCode,
   ExpressionIdentifier,
-  IdentifierKind,
-  ImportManager,
-  IndexingContext,
-  PotentialTopLevelReadsVisitor,
-  RegistryDomSchemaChecker,
   SymbolBuilder,
   SymbolKind,
-  extractHmrDependenciesFromOutput,
   findAllMatchingNodes,
   findFirstMatchingNode,
   findSourceLocation,
   findTypeCheckBlock,
-  generateIndexerAnalysis as generateAnalysis,
-  getIndexerTemplateIdentifiers as getTemplateIdentifiers,
   hasExpressionIdentifier,
   hasIgnoreForDiagnosticsMarker,
   isInHostBindingTcb,
-  readSpanComment,
-  validateAndRewriteCoreSymbol
+  readSpanComment
 };
 /**
  * @license

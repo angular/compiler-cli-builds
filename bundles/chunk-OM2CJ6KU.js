@@ -3,11 +3,6 @@
       const require = __cjsCompatRequire(import.meta.url);
     
 import {
-  CORE_MODULE,
-  ErrorCode,
-  validateAndRewriteCoreSymbol
-} from "./chunk-JSEB7RQH.js";
-import {
   Context,
   ExpressionTranslatorVisitor
 } from "./chunk-OLDMI3RF.js";
@@ -23,11 +18,134 @@ import {
   toRelativeImport
 } from "./chunk-UTWH365F.js";
 
+// packages/compiler-cli/src/ngtsc/diagnostics/src/error_code.js
+var ErrorCode;
+(function(ErrorCode2) {
+  ErrorCode2[ErrorCode2["DECORATOR_ARG_NOT_LITERAL"] = -1001] = "DECORATOR_ARG_NOT_LITERAL";
+  ErrorCode2[ErrorCode2["DECORATOR_ARITY_WRONG"] = 1002] = "DECORATOR_ARITY_WRONG";
+  ErrorCode2[ErrorCode2["DECORATOR_NOT_CALLED"] = 1003] = "DECORATOR_NOT_CALLED";
+  ErrorCode2[ErrorCode2["DECORATOR_UNEXPECTED"] = 1005] = "DECORATOR_UNEXPECTED";
+  ErrorCode2[ErrorCode2["DECORATOR_COLLISION"] = 1006] = "DECORATOR_COLLISION";
+  ErrorCode2[ErrorCode2["VALUE_HAS_WRONG_TYPE"] = 1010] = "VALUE_HAS_WRONG_TYPE";
+  ErrorCode2[ErrorCode2["VALUE_NOT_LITERAL"] = 1011] = "VALUE_NOT_LITERAL";
+  ErrorCode2[ErrorCode2["DUPLICATE_DECORATED_PROPERTIES"] = 1012] = "DUPLICATE_DECORATED_PROPERTIES";
+  ErrorCode2[ErrorCode2["INITIALIZER_API_WITH_DISALLOWED_DECORATOR"] = 1050] = "INITIALIZER_API_WITH_DISALLOWED_DECORATOR";
+  ErrorCode2[ErrorCode2["INITIALIZER_API_DECORATOR_METADATA_COLLISION"] = 1051] = "INITIALIZER_API_DECORATOR_METADATA_COLLISION";
+  ErrorCode2[ErrorCode2["INITIALIZER_API_NO_REQUIRED_FUNCTION"] = 1052] = "INITIALIZER_API_NO_REQUIRED_FUNCTION";
+  ErrorCode2[ErrorCode2["INITIALIZER_API_DISALLOWED_MEMBER_VISIBILITY"] = 1053] = "INITIALIZER_API_DISALLOWED_MEMBER_VISIBILITY";
+  ErrorCode2[ErrorCode2["DUPLICATE_BINDING_NAME"] = 1054] = "DUPLICATE_BINDING_NAME";
+  ErrorCode2[ErrorCode2["INCORRECTLY_DECLARED_ON_STATIC_MEMBER"] = 1100] = "INCORRECTLY_DECLARED_ON_STATIC_MEMBER";
+  ErrorCode2[ErrorCode2["COMPONENT_MISSING_TEMPLATE"] = 2001] = "COMPONENT_MISSING_TEMPLATE";
+  ErrorCode2[ErrorCode2["PIPE_MISSING_NAME"] = 2002] = "PIPE_MISSING_NAME";
+  ErrorCode2[ErrorCode2["PARAM_MISSING_TOKEN"] = -2003] = "PARAM_MISSING_TOKEN";
+  ErrorCode2[ErrorCode2["DIRECTIVE_MISSING_SELECTOR"] = 2004] = "DIRECTIVE_MISSING_SELECTOR";
+  ErrorCode2[ErrorCode2["UNDECORATED_PROVIDER"] = 2005] = "UNDECORATED_PROVIDER";
+  ErrorCode2[ErrorCode2["DIRECTIVE_INHERITS_UNDECORATED_CTOR"] = 2006] = "DIRECTIVE_INHERITS_UNDECORATED_CTOR";
+  ErrorCode2[ErrorCode2["UNDECORATED_CLASS_USING_ANGULAR_FEATURES"] = 2007] = "UNDECORATED_CLASS_USING_ANGULAR_FEATURES";
+  ErrorCode2[ErrorCode2["COMPONENT_RESOURCE_NOT_FOUND"] = 2008] = "COMPONENT_RESOURCE_NOT_FOUND";
+  ErrorCode2[ErrorCode2["COMPONENT_INVALID_SHADOW_DOM_SELECTOR"] = -2009] = "COMPONENT_INVALID_SHADOW_DOM_SELECTOR";
+  ErrorCode2[ErrorCode2["COMPONENT_NOT_STANDALONE"] = 2010] = "COMPONENT_NOT_STANDALONE";
+  ErrorCode2[ErrorCode2["COMPONENT_IMPORT_NOT_STANDALONE"] = 2011] = "COMPONENT_IMPORT_NOT_STANDALONE";
+  ErrorCode2[ErrorCode2["COMPONENT_UNKNOWN_IMPORT"] = 2012] = "COMPONENT_UNKNOWN_IMPORT";
+  ErrorCode2[ErrorCode2["HOST_DIRECTIVE_INVALID"] = 2013] = "HOST_DIRECTIVE_INVALID";
+  ErrorCode2[ErrorCode2["HOST_DIRECTIVE_NOT_STANDALONE"] = 2014] = "HOST_DIRECTIVE_NOT_STANDALONE";
+  ErrorCode2[ErrorCode2["HOST_DIRECTIVE_COMPONENT"] = 2015] = "HOST_DIRECTIVE_COMPONENT";
+  ErrorCode2[ErrorCode2["INJECTABLE_INHERITS_INVALID_CONSTRUCTOR"] = 2016] = "INJECTABLE_INHERITS_INVALID_CONSTRUCTOR";
+  ErrorCode2[ErrorCode2["HOST_DIRECTIVE_UNDEFINED_BINDING"] = 2017] = "HOST_DIRECTIVE_UNDEFINED_BINDING";
+  ErrorCode2[ErrorCode2["HOST_DIRECTIVE_CONFLICTING_ALIAS"] = 2018] = "HOST_DIRECTIVE_CONFLICTING_ALIAS";
+  ErrorCode2[ErrorCode2["HOST_DIRECTIVE_MISSING_REQUIRED_BINDING"] = 2019] = "HOST_DIRECTIVE_MISSING_REQUIRED_BINDING";
+  ErrorCode2[ErrorCode2["CONFLICTING_INPUT_TRANSFORM"] = 2020] = "CONFLICTING_INPUT_TRANSFORM";
+  ErrorCode2[ErrorCode2["COMPONENT_INVALID_STYLE_URLS"] = 2021] = "COMPONENT_INVALID_STYLE_URLS";
+  ErrorCode2[ErrorCode2["COMPONENT_UNKNOWN_DEFERRED_IMPORT"] = 2022] = "COMPONENT_UNKNOWN_DEFERRED_IMPORT";
+  ErrorCode2[ErrorCode2["NON_STANDALONE_NOT_ALLOWED"] = 2023] = "NON_STANDALONE_NOT_ALLOWED";
+  ErrorCode2[ErrorCode2["COMPONENT_ANIMATIONS_CONFLICT"] = 2027] = "COMPONENT_ANIMATIONS_CONFLICT";
+  ErrorCode2[ErrorCode2["SERVICE_CONSTRUCTOR_DI"] = 2028] = "SERVICE_CONSTRUCTOR_DI";
+  ErrorCode2[ErrorCode2["SYMBOL_NOT_EXPORTED"] = 3001] = "SYMBOL_NOT_EXPORTED";
+  ErrorCode2[ErrorCode2["IMPORT_CYCLE_DETECTED"] = -3003] = "IMPORT_CYCLE_DETECTED";
+  ErrorCode2[ErrorCode2["IMPORT_GENERATION_FAILURE"] = 3004] = "IMPORT_GENERATION_FAILURE";
+  ErrorCode2[ErrorCode2["CONFIG_FLAT_MODULE_NO_INDEX"] = 4001] = "CONFIG_FLAT_MODULE_NO_INDEX";
+  ErrorCode2[ErrorCode2["CONFIG_STRICT_TEMPLATES_IMPLIES_FULL_TEMPLATE_TYPECHECK"] = 4002] = "CONFIG_STRICT_TEMPLATES_IMPLIES_FULL_TEMPLATE_TYPECHECK";
+  ErrorCode2[ErrorCode2["CONFIG_EXTENDED_DIAGNOSTICS_IMPLIES_STRICT_TEMPLATES"] = 4003] = "CONFIG_EXTENDED_DIAGNOSTICS_IMPLIES_STRICT_TEMPLATES";
+  ErrorCode2[ErrorCode2["CONFIG_EXTENDED_DIAGNOSTICS_UNKNOWN_CATEGORY_LABEL"] = 4004] = "CONFIG_EXTENDED_DIAGNOSTICS_UNKNOWN_CATEGORY_LABEL";
+  ErrorCode2[ErrorCode2["CONFIG_EXTENDED_DIAGNOSTICS_UNKNOWN_CHECK"] = 4005] = "CONFIG_EXTENDED_DIAGNOSTICS_UNKNOWN_CHECK";
+  ErrorCode2[ErrorCode2["CONFIG_EMIT_DECLARATION_ONLY_UNSUPPORTED"] = 4006] = "CONFIG_EMIT_DECLARATION_ONLY_UNSUPPORTED";
+  ErrorCode2[ErrorCode2["HOST_BINDING_PARSE_ERROR"] = 5001] = "HOST_BINDING_PARSE_ERROR";
+  ErrorCode2[ErrorCode2["TEMPLATE_PARSE_ERROR"] = 5002] = "TEMPLATE_PARSE_ERROR";
+  ErrorCode2[ErrorCode2["NGMODULE_INVALID_DECLARATION"] = 6001] = "NGMODULE_INVALID_DECLARATION";
+  ErrorCode2[ErrorCode2["NGMODULE_INVALID_IMPORT"] = 6002] = "NGMODULE_INVALID_IMPORT";
+  ErrorCode2[ErrorCode2["NGMODULE_INVALID_EXPORT"] = 6003] = "NGMODULE_INVALID_EXPORT";
+  ErrorCode2[ErrorCode2["NGMODULE_INVALID_REEXPORT"] = 6004] = "NGMODULE_INVALID_REEXPORT";
+  ErrorCode2[ErrorCode2["NGMODULE_MODULE_WITH_PROVIDERS_MISSING_GENERIC"] = 6005] = "NGMODULE_MODULE_WITH_PROVIDERS_MISSING_GENERIC";
+  ErrorCode2[ErrorCode2["NGMODULE_REEXPORT_NAME_COLLISION"] = 6006] = "NGMODULE_REEXPORT_NAME_COLLISION";
+  ErrorCode2[ErrorCode2["NGMODULE_DECLARATION_NOT_UNIQUE"] = 6007] = "NGMODULE_DECLARATION_NOT_UNIQUE";
+  ErrorCode2[ErrorCode2["NGMODULE_DECLARATION_IS_STANDALONE"] = 6008] = "NGMODULE_DECLARATION_IS_STANDALONE";
+  ErrorCode2[ErrorCode2["NGMODULE_BOOTSTRAP_IS_STANDALONE"] = 6009] = "NGMODULE_BOOTSTRAP_IS_STANDALONE";
+  ErrorCode2[ErrorCode2["WARN_NGMODULE_ID_UNNECESSARY"] = -6100] = "WARN_NGMODULE_ID_UNNECESSARY";
+  ErrorCode2[ErrorCode2["SCHEMA_INVALID_ELEMENT"] = -8001] = "SCHEMA_INVALID_ELEMENT";
+  ErrorCode2[ErrorCode2["SCHEMA_INVALID_ATTRIBUTE"] = -8002] = "SCHEMA_INVALID_ATTRIBUTE";
+  ErrorCode2[ErrorCode2["MISSING_REFERENCE_TARGET"] = -8003] = "MISSING_REFERENCE_TARGET";
+  ErrorCode2[ErrorCode2["MISSING_PIPE"] = 8004] = "MISSING_PIPE";
+  ErrorCode2[ErrorCode2["WRITE_TO_READ_ONLY_VARIABLE"] = 8005] = "WRITE_TO_READ_ONLY_VARIABLE";
+  ErrorCode2[ErrorCode2["DUPLICATE_VARIABLE_DECLARATION"] = 8006] = "DUPLICATE_VARIABLE_DECLARATION";
+  ErrorCode2[ErrorCode2["SPLIT_TWO_WAY_BINDING"] = 8007] = "SPLIT_TWO_WAY_BINDING";
+  ErrorCode2[ErrorCode2["MISSING_REQUIRED_INPUTS"] = 8008] = "MISSING_REQUIRED_INPUTS";
+  ErrorCode2[ErrorCode2["ILLEGAL_FOR_LOOP_TRACK_ACCESS"] = 8009] = "ILLEGAL_FOR_LOOP_TRACK_ACCESS";
+  ErrorCode2[ErrorCode2["INACCESSIBLE_DEFERRED_TRIGGER_ELEMENT"] = 8010] = "INACCESSIBLE_DEFERRED_TRIGGER_ELEMENT";
+  ErrorCode2[ErrorCode2["CONTROL_FLOW_PREVENTING_CONTENT_PROJECTION"] = -8011] = "CONTROL_FLOW_PREVENTING_CONTENT_PROJECTION";
+  ErrorCode2[ErrorCode2["DEFERRED_PIPE_USED_EAGERLY"] = 8012] = "DEFERRED_PIPE_USED_EAGERLY";
+  ErrorCode2[ErrorCode2["DEFERRED_DIRECTIVE_USED_EAGERLY"] = 8013] = "DEFERRED_DIRECTIVE_USED_EAGERLY";
+  ErrorCode2[ErrorCode2["DEFERRED_DEPENDENCY_IMPORTED_EAGERLY"] = 8014] = "DEFERRED_DEPENDENCY_IMPORTED_EAGERLY";
+  ErrorCode2[ErrorCode2["ILLEGAL_LET_WRITE"] = 8015] = "ILLEGAL_LET_WRITE";
+  ErrorCode2[ErrorCode2["LET_USED_BEFORE_DEFINITION"] = 8016] = "LET_USED_BEFORE_DEFINITION";
+  ErrorCode2[ErrorCode2["CONFLICTING_LET_DECLARATION"] = 8017] = "CONFLICTING_LET_DECLARATION";
+  ErrorCode2[ErrorCode2["DEFER_IMPLICIT_TRIGGER_MISSING_PLACEHOLDER"] = 8019] = "DEFER_IMPLICIT_TRIGGER_MISSING_PLACEHOLDER";
+  ErrorCode2[ErrorCode2["DEFER_IMPLICIT_TRIGGER_INVALID_PLACEHOLDER"] = 8020] = "DEFER_IMPLICIT_TRIGGER_INVALID_PLACEHOLDER";
+  ErrorCode2[ErrorCode2["DEFER_TRIGGER_MISCONFIGURATION"] = 8021] = "DEFER_TRIGGER_MISCONFIGURATION";
+  ErrorCode2[ErrorCode2["FORM_FIELD_UNSUPPORTED_BINDING"] = -8022] = "FORM_FIELD_UNSUPPORTED_BINDING";
+  ErrorCode2[ErrorCode2["MULTIPLE_MATCHING_COMPONENTS"] = -8023] = "MULTIPLE_MATCHING_COMPONENTS";
+  ErrorCode2[ErrorCode2["CONFLICTING_HOST_DIRECTIVE_BINDING"] = -8024] = "CONFLICTING_HOST_DIRECTIVE_BINDING";
+  ErrorCode2[ErrorCode2["FOREIGN_COMPONENT_UNSUPPORTED_BINDING"] = 8025] = "FOREIGN_COMPONENT_UNSUPPORTED_BINDING";
+  ErrorCode2[ErrorCode2["INVALID_CONTENT_PLACEMENT"] = 8026] = "INVALID_CONTENT_PLACEMENT";
+  ErrorCode2[ErrorCode2["FOREIGN_COMPONENT_CONTENT_UNNECESSARY_FOR_CHILDREN"] = 8027] = "FOREIGN_COMPONENT_CONTENT_UNNECESSARY_FOR_CHILDREN";
+  ErrorCode2[ErrorCode2["CONFLICTING_CONTENT_DECLARATION"] = 8028] = "CONFLICTING_CONTENT_DECLARATION";
+  ErrorCode2[ErrorCode2["CONFLICTING_CONTENT_AND_PROPERTY"] = 8029] = "CONFLICTING_CONTENT_AND_PROPERTY";
+  ErrorCode2[ErrorCode2["UNCLAIMED_EVENT_BINDING"] = 8030] = "UNCLAIMED_EVENT_BINDING";
+  ErrorCode2[ErrorCode2["INVALID_BANANA_IN_BOX"] = 8101] = "INVALID_BANANA_IN_BOX";
+  ErrorCode2[ErrorCode2["NULLISH_COALESCING_NOT_NULLABLE"] = 8102] = "NULLISH_COALESCING_NOT_NULLABLE";
+  ErrorCode2[ErrorCode2["MISSING_CONTROL_FLOW_DIRECTIVE"] = 8103] = "MISSING_CONTROL_FLOW_DIRECTIVE";
+  ErrorCode2[ErrorCode2["TEXT_ATTRIBUTE_NOT_BINDING"] = 8104] = "TEXT_ATTRIBUTE_NOT_BINDING";
+  ErrorCode2[ErrorCode2["MISSING_NGFOROF_LET"] = 8105] = "MISSING_NGFOROF_LET";
+  ErrorCode2[ErrorCode2["SUFFIX_NOT_SUPPORTED"] = 8106] = "SUFFIX_NOT_SUPPORTED";
+  ErrorCode2[ErrorCode2["OPTIONAL_CHAIN_NOT_NULLABLE"] = 8107] = "OPTIONAL_CHAIN_NOT_NULLABLE";
+  ErrorCode2[ErrorCode2["SKIP_HYDRATION_NOT_STATIC"] = 8108] = "SKIP_HYDRATION_NOT_STATIC";
+  ErrorCode2[ErrorCode2["INTERPOLATED_SIGNAL_NOT_INVOKED"] = 8109] = "INTERPOLATED_SIGNAL_NOT_INVOKED";
+  ErrorCode2[ErrorCode2["UNSUPPORTED_INITIALIZER_API_USAGE"] = 8110] = "UNSUPPORTED_INITIALIZER_API_USAGE";
+  ErrorCode2[ErrorCode2["UNINVOKED_FUNCTION_IN_EVENT_BINDING"] = 8111] = "UNINVOKED_FUNCTION_IN_EVENT_BINDING";
+  ErrorCode2[ErrorCode2["UNUSED_LET_DECLARATION"] = 8112] = "UNUSED_LET_DECLARATION";
+  ErrorCode2[ErrorCode2["UNUSED_STANDALONE_IMPORTS"] = 8113] = "UNUSED_STANDALONE_IMPORTS";
+  ErrorCode2[ErrorCode2["UNPARENTHESIZED_NULLISH_COALESCING"] = 8114] = "UNPARENTHESIZED_NULLISH_COALESCING";
+  ErrorCode2[ErrorCode2["UNINVOKED_TRACK_FUNCTION"] = 8115] = "UNINVOKED_TRACK_FUNCTION";
+  ErrorCode2[ErrorCode2["MISSING_STRUCTURAL_DIRECTIVE"] = 8116] = "MISSING_STRUCTURAL_DIRECTIVE";
+  ErrorCode2[ErrorCode2["UNINVOKED_FUNCTION_IN_TEXT_INTERPOLATION"] = 8117] = "UNINVOKED_FUNCTION_IN_TEXT_INTERPOLATION";
+  ErrorCode2[ErrorCode2["FORBIDDEN_REQUIRED_INITIALIZER_INVOCATION"] = 8118] = "FORBIDDEN_REQUIRED_INITIALIZER_INVOCATION";
+  ErrorCode2[ErrorCode2["NUMERIC_CSS_PROPERTY_REQUIRES_UNIT"] = 8119] = "NUMERIC_CSS_PROPERTY_REQUIRES_UNIT";
+  ErrorCode2[ErrorCode2["INLINE_TCB_REQUIRED"] = 8900] = "INLINE_TCB_REQUIRED";
+  ErrorCode2[ErrorCode2["INLINE_TYPE_CTOR_REQUIRED"] = 8901] = "INLINE_TYPE_CTOR_REQUIRED";
+  ErrorCode2[ErrorCode2["INJECTABLE_DUPLICATE_PROV"] = 9001] = "INJECTABLE_DUPLICATE_PROV";
+  ErrorCode2[ErrorCode2["SUGGEST_STRICT_TEMPLATES"] = 10001] = "SUGGEST_STRICT_TEMPLATES";
+  ErrorCode2[ErrorCode2["SUGGEST_SUBOPTIMAL_TYPE_INFERENCE"] = 10002] = "SUGGEST_SUBOPTIMAL_TYPE_INFERENCE";
+  ErrorCode2[ErrorCode2["LOCAL_COMPILATION_UNRESOLVED_CONST"] = 11001] = "LOCAL_COMPILATION_UNRESOLVED_CONST";
+  ErrorCode2[ErrorCode2["LOCAL_COMPILATION_UNSUPPORTED_EXPRESSION"] = 11003] = "LOCAL_COMPILATION_UNSUPPORTED_EXPRESSION";
+  ErrorCode2[ErrorCode2["DEFER_BLOCK_MISSING_NAME_PARAMETER"] = 11100] = "DEFER_BLOCK_MISSING_NAME_PARAMETER";
+  ErrorCode2[ErrorCode2["DEFER_BLOCK_UNKNOWN_NAME_PARAMETER"] = 11101] = "DEFER_BLOCK_UNKNOWN_NAME_PARAMETER";
+  ErrorCode2[ErrorCode2["DEFER_BLOCK_INVALID_NAME_PARAMETER"] = 11102] = "DEFER_BLOCK_INVALID_NAME_PARAMETER";
+})(ErrorCode || (ErrorCode = {}));
+
 // packages/compiler-cli/src/ngtsc/diagnostics/src/error_details_base_url.js
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.1+sha-bdcd28d";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.1+sha-a448184";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
@@ -1727,6 +1845,31 @@ function getProjectRelativePath(fileName, rootDirs, compilerHost) {
     }
   }
   return null;
+}
+
+// packages/compiler-cli/src/ngtsc/imports/src/core_symbols.js
+var CORE_SUPPORTED_SYMBOLS = /* @__PURE__ */ new Map([
+  ["\u0275\u0275defineInjectable", "\u0275\u0275defineInjectable"],
+  ["\u0275\u0275defineService", "\u0275\u0275defineService"],
+  ["\u0275\u0275defineInjector", "\u0275\u0275defineInjector"],
+  ["\u0275\u0275defineNgModule", "\u0275\u0275defineNgModule"],
+  ["\u0275\u0275setNgModuleScope", "\u0275\u0275setNgModuleScope"],
+  ["\u0275\u0275inject", "\u0275\u0275inject"],
+  ["\u0275\u0275FactoryDeclaration", "\u0275\u0275FactoryDeclaration"],
+  ["\u0275setClassMetadata", "setClassMetadata"],
+  ["\u0275setClassMetadataAsync", "setClassMetadataAsync"],
+  ["\u0275\u0275InjectableDeclaration", "\u0275\u0275InjectableDeclaration"],
+  ["\u0275\u0275InjectorDeclaration", "\u0275\u0275InjectorDeclaration"],
+  ["\u0275\u0275NgModuleDeclaration", "\u0275\u0275NgModuleDeclaration"],
+  ["\u0275NgModuleFactory", "NgModuleFactory"],
+  ["\u0275noSideEffects", "\u0275noSideEffects"]
+]);
+var CORE_MODULE = "@angular/core";
+function validateAndRewriteCoreSymbol(name) {
+  if (!CORE_SUPPORTED_SYMBOLS.has(name)) {
+    throw new Error(`Importing unexpected symbol ${name} while compiling ${CORE_MODULE}`);
+  }
+  return CORE_SUPPORTED_SYMBOLS.get(name);
 }
 
 // packages/compiler-cli/src/ngtsc/imports/src/core.js
@@ -5449,274 +5592,12 @@ var SymbolKind;
   SymbolKind2[SymbolKind2["LetDeclaration"] = 11] = "LetDeclaration";
 })(SymbolKind || (SymbolKind = {}));
 
-// packages/compiler-cli/src/ngtsc/typecheck/src/dom.js
-import { CUSTOM_ELEMENTS_SCHEMA, DomElementSchemaRegistry, NO_ERRORS_SCHEMA } from "@angular/compiler";
-import ts28 from "typescript";
-
-// packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/diagnostic.js
-import ts27 from "typescript";
-function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, relatedMessages, deprecatedDiagInfo) {
-  if (mapping.type === "direct") {
-    let relatedInformation = [];
-    if (relatedMessages !== void 0) {
-      for (const relatedMessage of relatedMessages) {
-        relatedInformation.push({
-          category: ts27.DiagnosticCategory.Message,
-          code: 0,
-          file: relatedMessage.sourceFile ?? mapping.node.getSourceFile(),
-          start: relatedMessage.start,
-          length: relatedMessage.end - relatedMessage.start,
-          messageText: relatedMessage.text
-        });
-      }
-    }
-    if (deprecatedDiagInfo !== void 0) {
-      relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
-    }
-    return {
-      source: "ngtsc",
-      code,
-      category,
-      messageText,
-      file: mapping.node.getSourceFile(),
-      sourceFile: mapping.node.getSourceFile(),
-      typeCheckId: id,
-      start: span.start.offset,
-      length: span.end.offset - span.start.offset,
-      relatedInformation,
-      reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
-    };
-  } else if (mapping.type === "indirect" || mapping.type === "external") {
-    const componentSf = mapping.componentClass.getSourceFile();
-    const componentName = mapping.componentClass.name.text;
-    const fileName = mapping.type === "indirect" ? `${componentSf.fileName} (${componentName} template)` : mapping.templateUrl;
-    let sf;
-    try {
-      sf = getParsedTemplateSourceFile(fileName, mapping);
-    } catch (e) {
-      let relatedInformation2 = [];
-      if (relatedMessages !== void 0) {
-        for (const relatedMessage of relatedMessages) {
-          relatedInformation2.push({
-            category: ts27.DiagnosticCategory.Message,
-            code: 0,
-            file: relatedMessage.sourceFile ?? componentSf,
-            start: relatedMessage.start,
-            length: relatedMessage.end - relatedMessage.start,
-            messageText: relatedMessage.text
-          });
-        }
-      }
-      const failureChain = makeDiagnosticChain(`Failed to report an error in '${fileName}' at ${span.start.line + 1}:${span.start.col + 1}`, [makeDiagnosticChain(e?.stack ?? `${e}`)]);
-      return {
-        source: "ngtsc",
-        category,
-        code,
-        messageText: addDiagnosticChain(messageText, [failureChain]),
-        file: componentSf,
-        sourceFile: componentSf,
-        typeCheckId: id,
-        // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
-        // and getEnd() are used because they don't include surrounding whitespace.
-        start: mapping.node.getStart(),
-        length: mapping.node.getEnd() - mapping.node.getStart(),
-        relatedInformation: relatedInformation2,
-        reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
-      };
-    }
-    let relatedInformation = [];
-    if (relatedMessages !== void 0) {
-      for (const relatedMessage of relatedMessages) {
-        relatedInformation.push({
-          category: ts27.DiagnosticCategory.Message,
-          code: 0,
-          file: relatedMessage.sourceFile ?? sf,
-          start: relatedMessage.start,
-          length: relatedMessage.end - relatedMessage.start,
-          messageText: relatedMessage.text
-        });
-      }
-    }
-    let typeForMessage;
-    if (category === ts27.DiagnosticCategory.Warning) {
-      typeForMessage = "Warning";
-    } else if (category === ts27.DiagnosticCategory.Suggestion) {
-      typeForMessage = "Suggestion";
-    } else if (category === ts27.DiagnosticCategory.Message) {
-      typeForMessage = "Message";
-    } else {
-      typeForMessage = "Error";
-    }
-    if (deprecatedDiagInfo !== void 0) {
-      relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
-    }
-    relatedInformation.push({
-      category: ts27.DiagnosticCategory.Message,
-      code: 0,
-      file: componentSf,
-      // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
-      // and getEnd() are used because they don't include surrounding whitespace.
-      start: mapping.node.getStart(),
-      length: mapping.node.getEnd() - mapping.node.getStart(),
-      messageText: `${typeForMessage} occurs in the template of component ${componentName}.`
-    });
-    return {
-      source: "ngtsc",
-      category,
-      code,
-      messageText,
-      file: sf,
-      sourceFile: componentSf,
-      typeCheckId: id,
-      start: span.start.offset,
-      length: span.end.offset - span.start.offset,
-      // Show a secondary message indicating the component whose template contains the error.
-      relatedInformation,
-      reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
-    };
-  } else {
-    throw new Error(`Unexpected source mapping type: ${mapping.type}`);
-  }
-}
-var TemplateSourceFile = Symbol("TemplateSourceFile");
-function getParsedTemplateSourceFile(fileName, mapping) {
-  if (mapping[TemplateSourceFile] === void 0) {
-    mapping[TemplateSourceFile] = parseTemplateAsSourceFile(fileName, mapping.template);
-  }
-  return mapping[TemplateSourceFile];
-}
-var parseTemplateAsSourceFileForTest = null;
-function parseTemplateAsSourceFile(fileName, template) {
-  if (parseTemplateAsSourceFileForTest !== null) {
-    return parseTemplateAsSourceFileForTest(fileName, template);
-  }
-  return ts27.createSourceFile(
-    fileName,
-    template,
-    ts27.ScriptTarget.Latest,
-    /* setParentNodes */
-    false,
-    ts27.ScriptKind.JSX
-  );
-}
-
-// packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/id.js
-var TYPE_CHECK_ID_MAP = Symbol("TypeCheckId");
-function getTypeCheckId(clazz) {
-  const sf = clazz.getSourceFile();
-  if (sf[TYPE_CHECK_ID_MAP] === void 0) {
-    sf[TYPE_CHECK_ID_MAP] = /* @__PURE__ */ new Map();
-  }
-  if (sf[TYPE_CHECK_ID_MAP].get(clazz) === void 0) {
-    sf[TYPE_CHECK_ID_MAP].set(clazz, `tcb${sf[TYPE_CHECK_ID_MAP].size + 1}`);
-  }
-  return sf[TYPE_CHECK_ID_MAP].get(clazz);
-}
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/dom.js
-var REGISTRY = new DomElementSchemaRegistry();
-var REMOVE_XHTML_REGEX = /^:xhtml:/;
-var UNCLAIMED_EVENT_CANDIDATE_REGEX = /^[a-zA-Z][a-zA-Z0-9$_]*$/;
-var RegistryDomSchemaChecker = class {
-  resolver;
-  _diagnostics = [];
-  get diagnostics() {
-    return this._diagnostics;
-  }
-  constructor(resolver) {
-    this.resolver = resolver;
-  }
-  checkElement(id, tagName, sourceSpanForDiagnostics, schemas, hostIsStandalone) {
-    const name = tagName.replace(REMOVE_XHTML_REGEX, "");
-    if (!REGISTRY.hasElement(name, schemas)) {
-      const mapping = this.resolver.getTemplateSourceMapping(id);
-      const schemas2 = `'${hostIsStandalone ? "@Component" : "@NgModule"}.schemas'`;
-      let errorMsg = `'${name}' is not a known element:
-`;
-      errorMsg += `1. If '${name}' is an Angular component, then verify that it is ${hostIsStandalone ? "included in the '@Component.imports' of this component" : "part of this module"}.
-`;
-      if (name.indexOf("-") > -1) {
-        errorMsg += `2. If '${name}' is a Web Component then add 'CUSTOM_ELEMENTS_SCHEMA' to the ${schemas2} of this component to suppress this message.`;
-      } else {
-        errorMsg += `2. To allow any element add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
-      }
-      const diag = makeTemplateDiagnostic(id, mapping, sourceSpanForDiagnostics, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ELEMENT), errorMsg);
-      this._diagnostics.push(diag);
-    }
-  }
-  checkTemplateElementProperty(id, tagName, name, span, schemas, hostIsStandalone) {
-    const report = REGISTRY.validateProperty(name);
-    if (report.error) {
-      const mapping = this.resolver.getTemplateSourceMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
-      this._diagnostics.push(diag);
-      return;
-    }
-    if (!REGISTRY.hasProperty(tagName, name, schemas)) {
-      const mapping = this.resolver.getTemplateSourceMapping(id);
-      const decorator = hostIsStandalone ? "@Component" : "@NgModule";
-      const schemas2 = `'${decorator}.schemas'`;
-      const localTagName = tagName.startsWith(":") ? tagName.slice(tagName.indexOf(":", 1) + 1) : tagName;
-      let errorMsg = `Can't bind to '${name}' since it isn't a known property of '${localTagName}'.`;
-      if (localTagName.startsWith("ng-")) {
-        errorMsg += `
-1. If '${name}' is an Angular directive, then add 'CommonModule' to the '${decorator}.imports' of this component.
-2. To allow any property add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
-      } else if (localTagName.indexOf("-") > -1) {
-        errorMsg += `
-1. If '${localTagName}' is an Angular component and it has '${name}' input, then verify that it is ${hostIsStandalone ? "included in the '@Component.imports' of this component" : "part of this module"}.
-2. If '${localTagName}' is a Web Component then add 'CUSTOM_ELEMENTS_SCHEMA' to the ${schemas2} of this component to suppress this message.
-3. To allow any property add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
-      }
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMsg);
-      this._diagnostics.push(diag);
-    }
-  }
-  checkTemplateElementEvent(id, tagName, eventName, span, schemas, hasComponent) {
-    if (!UNCLAIMED_EVENT_CANDIDATE_REGEX.test(eventName) || !/[A-Z]/.test(eventName)) {
-      return;
-    }
-    if (REGISTRY.isKnownEventOfAnyElement(eventName)) {
-      return;
-    }
-    if (schemas.some((schema) => schema.name === NO_ERRORS_SCHEMA.name || schema.name === CUSTOM_ELEMENTS_SCHEMA.name && !hasComponent)) {
-      return;
-    }
-    const errorMsg = `Event '${eventName}' is not emitted by any directive applied to '${tagName}' and it isn't a known native DOM event.
-1. If '${eventName}' is an output of a directive, make sure the directive is applied to the element and check the output's name for typos.
-2. If you're listening to a custom event dispatched by a descendant element, dash-separated event names (e.g. 'my-event') are exempt from this check.
-3. To disable this check entirely, set 'strictUnclaimedEventNames' to false or remove it from the compiler options.`;
-    const mapping = this.resolver.getTemplateSourceMapping(id);
-    const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.UNCLAIMED_EVENT_BINDING), errorMsg);
-    this._diagnostics.push(diag);
-  }
-  checkHostElementProperty(id, element, name, span, schemas) {
-    const report = REGISTRY.validateProperty(name);
-    if (report.error) {
-      const mapping = this.resolver.getHostBindingsMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
-      this._diagnostics.push(diag);
-      return;
-    }
-    for (const tagName of element.tagNames) {
-      if (REGISTRY.hasProperty(tagName, name, schemas)) {
-        continue;
-      }
-      const errorMessage = `Can't bind to '${name}' since it isn't a known property of '${tagName}'.`;
-      const mapping = this.resolver.getHostBindingsMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts28.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMessage);
-      this._diagnostics.push(diag);
-      break;
-    }
-  }
-};
-
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_util.js
 import { R3Identifiers, HOST_BINDING_GUARD_COMMENT_TEXT } from "@angular/compiler";
-import ts31 from "typescript";
+import ts29 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_parameter_emitter.js
-import ts29 from "typescript";
+import ts27 from "typescript";
 var TypeParameterEmitter = class {
   typeParameters;
   reflector;
@@ -5763,11 +5644,11 @@ var TypeParameterEmitter = class {
     return this.typeParameters.map((typeParam) => {
       const constraint = typeParam.constraint !== void 0 ? emitter.emitType(typeParam.constraint) : void 0;
       const defaultType = typeParam.default !== void 0 ? emitter.emitType(typeParam.default) : void 0;
-      return ts29.factory.updateTypeParameterDeclaration(typeParam, typeParam.modifiers, typeParam.name, constraint, defaultType);
+      return ts27.factory.updateTypeParameterDeclaration(typeParam, typeParam.modifiers, typeParam.name, constraint, defaultType);
     });
   }
   resolveTypeReference(type) {
-    const target = ts29.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
+    const target = ts27.isIdentifier(type.typeName) ? type.typeName : type.typeName.right;
     const declaration = this.reflector.getDeclarationOfIdentifier(target);
     if (declaration === null || declaration.node === null) {
       return null;
@@ -5793,8 +5674,8 @@ var TypeParameterEmitter = class {
     if (typeNode === null) {
       return null;
     }
-    if (!ts29.isTypeReferenceNode(typeNode)) {
-      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts29.SyntaxKind[typeNode.kind]}.`);
+    if (!ts27.isTypeReferenceNode(typeNode)) {
+      throw new Error(`Expected TypeReferenceNode for emitted reference, got ${ts27.SyntaxKind[typeNode.kind]}.`);
     }
     return typeNode;
   }
@@ -5804,11 +5685,11 @@ var TypeParameterEmitter = class {
 };
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_print.js
-import ts30 from "typescript";
+import ts28 from "typescript";
 var tempPrinter = null;
 function tempPrint(node, sourceFile) {
-  tempPrinter ??= ts30.createPrinter();
-  return tempPrinter.printNode(ts30.EmitHint.Unspecified, node, sourceFile);
+  tempPrinter ??= ts28.createPrinter();
+  return tempPrinter.printNode(ts28.EmitHint.Unspecified, node, sourceFile);
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_util.js
@@ -5861,7 +5742,7 @@ function getSourceMapping(shimSf, position, resolver, isDiagnosticRequest) {
 }
 function isInHostBindingTcb(node) {
   let current = node;
-  while (current && !ts31.isFunctionDeclaration(current)) {
+  while (current && !ts29.isFunctionDeclaration(current)) {
     if (isHostBindingsBlockGuard(current)) {
       return true;
     }
@@ -5871,20 +5752,20 @@ function isInHostBindingTcb(node) {
 }
 function findTypeCheckBlock(file, id, isDiagnosticRequest) {
   for (const stmt of file.statements) {
-    if (ts31.isFunctionDeclaration(stmt) && getTypeCheckId2(stmt, file, isDiagnosticRequest) === id) {
+    if (ts29.isFunctionDeclaration(stmt) && getTypeCheckId(stmt, file, isDiagnosticRequest) === id) {
       return stmt;
     }
   }
-  return findNodeInFile(file, (node) => ts31.isFunctionDeclaration(node) && getTypeCheckId2(node, file, isDiagnosticRequest) === id);
+  return findNodeInFile(file, (node) => ts29.isFunctionDeclaration(node) && getTypeCheckId(node, file, isDiagnosticRequest) === id);
 }
 function findSourceLocation(node, sourceFile, isDiagnosticsRequest) {
-  while (node !== void 0 && !ts31.isFunctionDeclaration(node)) {
+  while (node !== void 0 && !ts29.isFunctionDeclaration(node)) {
     if (hasIgnoreForDiagnosticsMarker(node, sourceFile) && isDiagnosticsRequest) {
       return null;
     }
     const span = readSpanComment(node, sourceFile);
     if (span !== null) {
-      const id = getTypeCheckId2(node, sourceFile, isDiagnosticsRequest);
+      const id = getTypeCheckId(node, sourceFile, isDiagnosticsRequest);
       if (id === null) {
         return null;
       }
@@ -5894,8 +5775,8 @@ function findSourceLocation(node, sourceFile, isDiagnosticsRequest) {
   }
   return null;
 }
-function getTypeCheckId2(node, sourceFile, isDiagnosticRequest) {
-  while (!ts31.isFunctionDeclaration(node)) {
+function getTypeCheckId(node, sourceFile, isDiagnosticRequest) {
+  while (!ts29.isFunctionDeclaration(node)) {
     if (hasIgnoreForDiagnosticsMarker(node, sourceFile) && isDiagnosticRequest) {
       return null;
     }
@@ -5905,8 +5786,8 @@ function getTypeCheckId2(node, sourceFile, isDiagnosticRequest) {
     }
   }
   const start = node.getFullStart();
-  return ts31.forEachLeadingCommentRange(sourceFile.text, start, (pos, end, kind) => {
-    if (kind !== ts31.SyntaxKind.MultiLineCommentTrivia) {
+  return ts29.forEachLeadingCommentRange(sourceFile.text, start, (pos, end, kind) => {
+    if (kind !== ts29.SyntaxKind.MultiLineCommentTrivia) {
       return null;
     }
     const commentText = sourceFile.text.substring(pos + 2, end - 2);
@@ -5931,9 +5812,9 @@ function findNodeInFile(file, predicate) {
     if (predicate(node)) {
       return node;
     }
-    return ts31.forEachChild(node, visit) ?? null;
+    return ts29.forEachChild(node, visit) ?? null;
   };
-  return ts31.forEachChild(file, visit) ?? null;
+  return ts29.forEachChild(file, visit) ?? null;
 }
 function generateTcbTypeParameters(typeParameters, sourceFile) {
   return typeParameters.map((p) => {
@@ -5946,233 +5827,34 @@ function generateTcbTypeParameters(typeParameters, sourceFile) {
   });
 }
 function isHostBindingsBlockGuard(node) {
-  if (!ts31.isIfStatement(node)) {
+  if (!ts29.isIfStatement(node)) {
     return false;
   }
   const expr = node.expression;
-  if (!ts31.isParenthesizedExpression(expr) || expr.expression.kind !== ts31.SyntaxKind.TrueKeyword) {
+  if (!ts29.isParenthesizedExpression(expr) || expr.expression.kind !== ts29.SyntaxKind.TrueKeyword) {
     return false;
   }
   const text = expr.getSourceFile().text;
-  return ts31.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts31.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
+  return ts29.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts29.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
 }
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/environment.js
-import { TcbExpr as TcbExpr3 } from "@angular/compiler";
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/reference_emit_environment.js
-import { TcbExpr } from "@angular/compiler";
-import ts32 from "typescript";
-var ReferenceEmitEnvironment = class {
-  importManager;
-  refEmitter;
-  contextFile;
-  constructor(importManager, refEmitter, contextFile) {
-    this.importManager = importManager;
-    this.refEmitter = refEmitter;
-    this.contextFile = contextFile;
-  }
-  canReferenceType(ref, flags = ImportFlags.NoAliasing | ImportFlags.AllowTypeImports | ImportFlags.AllowRelativeDtsImports) {
-    const result = this.refEmitter.emit(ref, this.contextFile, flags);
-    return result.kind === ReferenceEmitKind.Success;
-  }
-  /**
-   * Generates a `TcbExpr` from a `TcbReferenceMetadata` object.
-   */
-  referenceTcbValue(ref) {
-    if (ref.unexportedDiagnostic !== null || ref.isLocal || ref.moduleName === null) {
-      if (ref.unexportedDiagnostic !== null) {
-        throw new FatalDiagnosticError(ErrorCode.IMPORT_GENERATION_FAILURE, this.contextFile, makeDiagnosticChain(`Unable to import symbol ${ref.name}.`, [
-          makeDiagnosticChain(ref.unexportedDiagnostic)
-        ]));
-      }
-      return new TcbExpr(ref.name);
-    }
-    return this.referenceExternalSymbol(ref.moduleName, ref.name);
-  }
-  referenceExternalSymbol(moduleName, name) {
-    const importResult = this.importManager.addImport({
-      exportModuleSpecifier: moduleName,
-      exportSymbolName: name,
-      requestedFile: this.contextFile
-    });
-    if (ts32.isIdentifier(importResult)) {
-      return new TcbExpr(importResult.text);
-    } else if (ts32.isIdentifier(importResult.expression)) {
-      return new TcbExpr(`${importResult.expression.text}.${importResult.name.text}`);
-    }
-    throw new Error("Unexpected value returned by import manager");
-  }
-};
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/type_constructor.js
-import { isUnsafeObjectKey, R3Identifiers as R3Identifiers2, TcbExpr as TcbExpr2 } from "@angular/compiler";
-function generateTypeCtorDeclarationFn(env, meta, nodeTypeRef, typeParams) {
-  const typeArgs = generateGenericArgs(typeParams);
-  const typeRefWithGenerics = `${nodeTypeRef.print()}${typeArgs}`;
-  const initParam = constructTypeCtorParameter(env, meta, nodeTypeRef.print(), typeRefWithGenerics);
-  const typeParameters = typeParametersWithDefaultTypes(typeParams);
-  let source;
-  if (meta.body) {
-    const fnType = `${typeParameters}(${initParam}) => ${typeRefWithGenerics}`;
-    source = `const ${meta.fnName}: ${fnType} = null!`;
-  } else {
-    source = `declare function ${meta.fnName}${typeParameters}(${initParam}): ${typeRefWithGenerics}`;
-  }
-  return new TcbExpr2(source);
-}
-function generateInlineTypeCtor(env, node, meta) {
-  const typeRef = node.name.text;
-  const sourceFile = node.getSourceFile();
-  const tcbTypeParams = node.typeParameters && node.typeParameters.length > 0 ? generateTcbTypeParameters(node.typeParameters, sourceFile) : void 0;
-  const typeRefWithGenerics = `${typeRef}${generateGenericArgs(tcbTypeParams)}`;
-  const initParam = constructTypeCtorParameter(env, meta, typeRef, typeRefWithGenerics);
-  const body = `{ return null!; }`;
-  const typeParams = typeParametersWithDefaultTypes(tcbTypeParams);
-  return `static ${meta.fnName}${typeParams}(${initParam}): ${typeRefWithGenerics} ${body}`;
-}
-function constructTypeCtorParameter(env, meta, typeRef, typeRefWithGenerics) {
-  let initType = null;
-  const plainKeys = [];
-  const coercedKeys = [];
-  const signalInputKeys = [];
-  for (const { classPropertyName, transformType, isSignal } of meta.fields.inputs) {
-    if (isSignal) {
-      signalInputKeys.push(TcbExpr2.quoteAndEscape(classPropertyName));
-    } else if (!meta.coercedInputFields.has(classPropertyName)) {
-      plainKeys.push(TcbExpr2.quoteAndEscape(classPropertyName));
-    } else {
-      const propName = `ngAcceptInputType_${classPropertyName}`;
-      const isUnsafe = isUnsafeObjectKey(classPropertyName);
-      const access = isUnsafe ? `[${TcbExpr2.quoteAndEscape(propName)}]` : `.${propName}`;
-      const coercionType = transformType !== void 0 ? transformType : `typeof ${typeRef}${access}`;
-      coercedKeys.push(`${isUnsafe ? TcbExpr2.quoteAndEscape(classPropertyName) : classPropertyName}: ${coercionType}`);
-    }
-  }
-  if (plainKeys.length > 0) {
-    initType = `Pick<${typeRefWithGenerics}, ${plainKeys.join(" | ")}>`;
-  }
-  if (coercedKeys.length > 0) {
-    let coercedLiteral = "{\n";
-    for (const key of coercedKeys) {
-      coercedLiteral += `${key};
-`;
-    }
-    coercedLiteral += "}";
-    initType = initType !== null ? `${initType} & ${coercedLiteral}` : coercedLiteral;
-  }
-  if (signalInputKeys.length > 0) {
-    const keyTypeUnion = signalInputKeys.join(" | ");
-    const unwrapRef = env.referenceExternalSymbol(R3Identifiers2.UnwrapDirectiveSignalInputs.moduleName, R3Identifiers2.UnwrapDirectiveSignalInputs.name);
-    const unwrapExpr = `${unwrapRef.print()}<${typeRefWithGenerics}, ${keyTypeUnion}>`;
-    initType = initType !== null ? `${initType} & ${unwrapExpr}` : unwrapExpr;
-  }
-  if (initType === null) {
-    initType = "{}";
-  }
-  return `init: ${initType}`;
-}
-function generateGenericArgs(typeParameters) {
-  if (typeParameters === void 0 || typeParameters.length === 0) {
-    return "";
-  }
-  return `<${typeParameters.map((param) => param.name).join(", ")}>`;
-}
-function requiresInlineTypeCtor(node, host, canReferenceType) {
-  return !checkIfGenericTypeBoundsCanBeEmitted(node, host, canReferenceType);
-}
-function typeParametersWithDefaultTypes(params) {
-  if (params === void 0 || params.length === 0) {
-    return "";
-  }
-  return `<${params.map((param) => param.representationWithDefault).join(", ")}>`;
-}
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/environment.js
-var Environment = class extends ReferenceEmitEnvironment {
-  config;
-  nextIds = {
-    pipeInst: 1,
-    typeCtor: 1
-  };
-  typeCtors = /* @__PURE__ */ new Map();
-  typeCtorStatements = [];
-  pipeInsts = /* @__PURE__ */ new Map();
-  pipeInstStatements = [];
-  copiedSourceOriginPath;
-  constructor(config, importManager, refEmitter, contextFile, copiedSourceOriginPath) {
-    super(importManager, refEmitter, contextFile);
-    this.config = config;
-    this.copiedSourceOriginPath = copiedSourceOriginPath;
-  }
-  /**
-   * Get an expression referring to a type constructor for the given directive.
-   *
-   * Depending on the shape of the directive itself, this could be either a reference to a declared
-   * type constructor, or to an inline type constructor.
-   */
-  typeCtorFor(dir) {
-    if (this.typeCtors.has(dir.ref.key)) {
-      return new TcbExpr3(this.typeCtors.get(dir.ref.key));
-    }
-    if (dir.requiresInlineTypeCtor) {
-      const typeCtorExpr = `${this.referenceTcbValue(dir.ref).print()}.ngTypeCtor`;
-      this.typeCtors.set(dir.ref.key, typeCtorExpr);
-      return new TcbExpr3(typeCtorExpr);
-    } else {
-      const fnName = `_ctor${this.nextIds.typeCtor++}`;
-      const nodeTypeRef = this.referenceTcbValue(dir.ref);
-      const meta = {
-        fnName,
-        body: true,
-        fields: {
-          inputs: dir.inputs
-          // TODO: support queries
-        },
-        coercedInputFields: dir.coercedInputFields
-      };
-      const typeParams = dir.typeParameters || void 0;
-      const typeCtor = generateTypeCtorDeclarationFn(this, meta, nodeTypeRef, typeParams);
-      this.typeCtorStatements.push(typeCtor);
-      this.typeCtors.set(dir.ref.key, fnName);
-      return new TcbExpr3(fnName);
-    }
-  }
-  /*
-   * Get an expression referring to an instance of the given pipe.
-   */
-  pipeInst(pipe) {
-    if (this.pipeInsts.has(pipe.ref.key)) {
-      return new TcbExpr3(this.pipeInsts.get(pipe.ref.key));
-    }
-    const pipeType = this.referenceTcbValue(pipe.ref);
-    const pipeInstId = `_pipe${this.nextIds.pipeInst++}`;
-    this.pipeInsts.set(pipe.ref.key, pipeInstId);
-    this.pipeInstStatements.push(new TcbExpr3(`var ${pipeInstId} = null! as ${pipeType.print()}`));
-    return new TcbExpr3(pipeInstId);
-  }
-  getPreludeStatements() {
-    return [...this.pipeInstStatements, ...this.typeCtorStatements];
-  }
-};
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/template_symbol_builder.js
-import { ArrowFunctionIdentifierParameter, AST, ASTWithName, ASTWithSource, Binary, BindingPipe, MatchSource as MatchSource3, PropertyRead, R3Identifiers as R3Identifiers3, SafePropertyRead, TmplAstBoundAttribute, TmplAstBoundEvent, TmplAstElement, TmplAstLetDeclaration, TmplAstReference, TmplAstTemplate, TmplAstTextAttribute, TmplAstVariable, Unary, unwrapWriteTarget } from "@angular/compiler";
-import ts34 from "typescript";
+import { ArrowFunctionIdentifierParameter, AST, ASTWithName, ASTWithSource, Binary, BindingPipe, MatchSource as MatchSource3, PropertyRead, R3Identifiers as R3Identifiers2, SafePropertyRead, TmplAstBoundAttribute, TmplAstBoundEvent, TmplAstElement, TmplAstLetDeclaration, TmplAstReference, TmplAstTemplate, TmplAstTextAttribute, TmplAstVariable, Unary, unwrapWriteTarget } from "@angular/compiler";
+import ts31 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/ts_util.js
-import ts33 from "typescript";
+import ts30 from "typescript";
 function isAccessExpression(node) {
-  return ts33.isPropertyAccessExpression(node) || ts33.isElementAccessExpression(node);
+  return ts30.isPropertyAccessExpression(node) || ts30.isElementAccessExpression(node);
 }
 function isDirectiveDeclaration(node) {
   const sourceFile = node.getSourceFile();
-  return (ts33.isTypeNode(node) || ts33.isIdentifier(node)) && ts33.isVariableDeclaration(node.parent) && (hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.DIRECTIVE) || hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.HOST_DIRECTIVE));
+  return (ts30.isTypeNode(node) || ts30.isIdentifier(node)) && ts30.isVariableDeclaration(node.parent) && (hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.DIRECTIVE) || hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.HOST_DIRECTIVE));
 }
 function isSymbolAliasOf(firstSymbol, lastSymbol, typeChecker) {
   let currentSymbol = lastSymbol;
   const seenSymbol = /* @__PURE__ */ new Set();
-  while (firstSymbol !== currentSymbol && currentSymbol !== void 0 && currentSymbol.flags & ts33.SymbolFlags.Alias) {
+  while (firstSymbol !== currentSymbol && currentSymbol !== void 0 && currentSymbol.flags & ts30.SymbolFlags.Alias) {
     if (seenSymbol.has(currentSymbol)) {
       break;
     }
@@ -6236,7 +5918,7 @@ var SymbolBuilder = class {
     const elementSourceSpan = element.startSourceSpan ?? element.sourceSpan;
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: elementSourceSpan,
-      filter: ts34.isVariableDeclaration
+      filter: ts31.isVariableDeclaration
     });
     if (node === null) {
       return null;
@@ -6353,10 +6035,10 @@ var SymbolBuilder = class {
       if (!isAccessExpression(n)) {
         return false;
       }
-      if (ts34.isPropertyAccessExpression(n)) {
+      if (ts31.isPropertyAccessExpression(n)) {
         return n.name.getText() === expectedAccess;
       } else {
-        return ts34.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === expectedAccess;
+        return ts31.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === expectedAccess;
       }
     }
     const outputFieldAccesses = findAllMatchingNodes(this.typeCheckBlock, {
@@ -6366,7 +6048,7 @@ var SymbolBuilder = class {
     const bindings = [];
     for (const outputFieldAccess of outputFieldAccesses) {
       if (consumer instanceof TmplAstTemplate || consumer instanceof TmplAstElement) {
-        if (!ts34.isPropertyAccessExpression(outputFieldAccess)) {
+        if (!ts31.isPropertyAccessExpression(outputFieldAccess)) {
           continue;
         }
         const addEventListener = outputFieldAccess.name;
@@ -6381,7 +6063,7 @@ var SymbolBuilder = class {
           tcbTypeLocation: this.getTcbSpanForNode(addEventListener)
         });
       } else {
-        if (!ts34.isElementAccessExpression(outputFieldAccess)) {
+        if (!ts31.isElementAccessExpression(outputFieldAccess)) {
           continue;
         }
         const target = this.getDirectiveSymbolForAccessExpression(outputFieldAccess, consumer);
@@ -6428,7 +6110,7 @@ var SymbolBuilder = class {
         fieldNode = fieldExpr;
         fieldTypeNode = fieldExpr;
         instanceNode = fieldExpr.expression;
-      } else if (ts34.isIdentifier(fieldExpr)) {
+      } else if (ts31.isIdentifier(fieldExpr)) {
         const restrictedField = unwrapRestrictedFieldTempVariable(this.typeCheckBlock, fieldExpr);
         if (restrictedField === null) {
           continue;
@@ -6476,13 +6158,13 @@ var SymbolBuilder = class {
   getSymbolOfVariable(variable) {
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: variable.sourceSpan,
-      filter: ts34.isVariableDeclaration
+      filter: ts31.isVariableDeclaration
     });
     if (node === null) {
       return null;
     }
     let initializerNode = null;
-    if (ts34.isForOfStatement(node.parent.parent)) {
+    if (ts31.isForOfStatement(node.parent.parent)) {
       initializerNode = node;
     } else if (node.initializer !== void 0) {
       initializerNode = node.initializer;
@@ -6510,16 +6192,16 @@ var SymbolBuilder = class {
     }
     let node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: ref.sourceSpan,
-      filter: ts34.isVariableDeclaration
+      filter: ts31.isVariableDeclaration
     });
     if (node === null || node.initializer === void 0) {
       return null;
     }
     let targetNode = node.initializer;
-    if (ts34.isCallExpression(targetNode)) {
+    if (ts31.isCallExpression(targetNode)) {
       return null;
     }
-    if (ts34.isParenthesizedExpression(targetNode) && ts34.isAsExpression(targetNode.expression)) {
+    if (ts31.isParenthesizedExpression(targetNode) && ts31.isAsExpression(targetNode.expression)) {
       targetNode = node.name;
     }
     const targetLocation = {
@@ -6554,7 +6236,7 @@ var SymbolBuilder = class {
   getSymbolOfLetDeclaration(decl) {
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: decl.sourceSpan,
-      filter: ts34.isVariableDeclaration
+      filter: ts31.isVariableDeclaration
     });
     if (node === null || node.initializer === void 0) {
       return null;
@@ -6569,9 +6251,9 @@ var SymbolBuilder = class {
   getSymbolOfPipe(expression) {
     const methodAccessId = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: expression.nameSpan,
-      filter: ts34.isIdentifier
+      filter: ts31.isIdentifier
     });
-    if (methodAccessId === null || !ts34.isPropertyAccessExpression(methodAccessId.parent)) {
+    if (methodAccessId === null || !ts31.isPropertyAccessExpression(methodAccessId.parent)) {
       return null;
     }
     const methodAccess = methodAccessId.parent;
@@ -6614,7 +6296,7 @@ var SymbolBuilder = class {
     if (isPropertyRead || expression instanceof SafePropertyRead) {
       node = findFirstMatchingNode(this.typeCheckBlock, {
         withSpan,
-        filter: ts34.isPropertyAccessExpression
+        filter: ts31.isPropertyAccessExpression
       });
     }
     if (node === null) {
@@ -6627,7 +6309,7 @@ var SymbolBuilder = class {
       });
       if (nameNode !== null) {
         node = nameNode;
-        while (node.parent !== void 0 && (ts34.isParenthesizedExpression(node.parent) || ts34.isNonNullExpression(node.parent) || ts34.isPropertyAccessExpression(node.parent) && node.parent.name === node)) {
+        while (node.parent !== void 0 && (ts31.isParenthesizedExpression(node.parent) || ts31.isNonNullExpression(node.parent) || ts31.isPropertyAccessExpression(node.parent) && node.parent.name === node)) {
           node = node.parent;
         }
       }
@@ -6635,10 +6317,10 @@ var SymbolBuilder = class {
     if (node === null) {
       return null;
     }
-    while (ts34.isParenthesizedExpression(node)) {
+    while (ts31.isParenthesizedExpression(node)) {
       node = node.expression;
     }
-    if (expression instanceof SafePropertyRead && ts34.isConditionalExpression(node)) {
+    if (expression instanceof SafePropertyRead && ts31.isConditionalExpression(node)) {
       return {
         tcbLocation: this.getTcbLocationForNode(node.whenTrue),
         tcbTypeLocation: this.getTcbSpanForNode(node),
@@ -6653,7 +6335,7 @@ var SymbolBuilder = class {
     }
   }
   getTcbSpanForNode(node) {
-    while (ts34.isParenthesizedExpression(node)) {
+    while (ts31.isParenthesizedExpression(node)) {
       node = node.expression;
     }
     return {
@@ -6664,7 +6346,7 @@ var SymbolBuilder = class {
     };
   }
   getTcbLocationForNode(node) {
-    while (ts34.isParenthesizedExpression(node)) {
+    while (ts31.isParenthesizedExpression(node)) {
       node = node.expression;
     }
     return {
@@ -6674,19 +6356,19 @@ var SymbolBuilder = class {
     };
   }
   getTcbPositionForNode(node) {
-    if (ts34.isTypeReferenceNode(node)) {
+    if (ts31.isTypeReferenceNode(node)) {
       return this.getTcbPositionForNode(node.typeName);
-    } else if (ts34.isQualifiedName(node)) {
+    } else if (ts31.isQualifiedName(node)) {
       return node.right.getStart();
-    } else if (ts34.isPropertyAccessExpression(node)) {
+    } else if (ts31.isPropertyAccessExpression(node)) {
       return node.name.getStart();
-    } else if (ts34.isElementAccessExpression(node)) {
+    } else if (ts31.isElementAccessExpression(node)) {
       return node.argumentExpression.getStart();
-    } else if (ts34.isCallExpression(node)) {
+    } else if (ts31.isCallExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
-    } else if (ts34.isAsExpression(node)) {
+    } else if (ts31.isAsExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
-    } else if (ts34.isNonNullExpression(node)) {
+    } else if (ts31.isNonNullExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
     } else {
       return node.getStart();
@@ -6700,13 +6382,13 @@ function sourceSpanEqual(a, b) {
   return a.start.offset === b.start.offset && a.end.offset === b.end.offset;
 }
 function unwrapSignalInputWriteTAccessor(expr) {
-  if (!ts34.isElementAccessExpression(expr) || !ts34.isPropertyAccessExpression(expr.argumentExpression)) {
+  if (!ts31.isElementAccessExpression(expr) || !ts31.isPropertyAccessExpression(expr.argumentExpression)) {
     return null;
   }
-  if (!ts34.isIdentifier(expr.argumentExpression.name) || expr.argumentExpression.name.text !== R3Identifiers3.InputSignalBrandWriteType.name) {
+  if (!ts31.isIdentifier(expr.argumentExpression.name) || expr.argumentExpression.name.text !== R3Identifiers2.InputSignalBrandWriteType.name) {
     return null;
   }
-  if (!ts34.isPropertyAccessExpression(expr.expression) && !ts34.isElementAccessExpression(expr.expression) && !ts34.isIdentifier(expr.expression)) {
+  if (!ts31.isPropertyAccessExpression(expr.expression) && !ts31.isElementAccessExpression(expr.expression) && !ts31.isIdentifier(expr.expression)) {
     throw new Error("Unexpected expression for signal input write type.");
   }
   return {
@@ -6716,16 +6398,16 @@ function unwrapSignalInputWriteTAccessor(expr) {
 }
 function unwrapRestrictedFieldTempVariable(typeCheckBlock, id) {
   const declaration = findVariableDeclaration(typeCheckBlock, id.text);
-  if (declaration === null || declaration.initializer === void 0 || !ts34.isAsExpression(declaration.initializer) || !ts34.isIndexedAccessTypeNode(declaration.initializer.type)) {
+  if (declaration === null || declaration.initializer === void 0 || !ts31.isAsExpression(declaration.initializer) || !ts31.isIndexedAccessTypeNode(declaration.initializer.type)) {
     return null;
   }
   const type = declaration.initializer.type;
   const { indexType } = type;
   let objectType = type.objectType;
-  while (ts34.isParenthesizedTypeNode(objectType)) {
+  while (ts31.isParenthesizedTypeNode(objectType)) {
     objectType = objectType.type;
   }
-  if (!ts34.isTypeQueryNode(objectType) || !ts34.isIdentifier(objectType.exprName) || !ts34.isLiteralTypeNode(indexType) || !ts34.isStringLiteralLike(indexType.literal)) {
+  if (!ts31.isTypeQueryNode(objectType) || !ts31.isIdentifier(objectType.exprName) || !ts31.isLiteralTypeNode(indexType) || !ts31.isStringLiteralLike(indexType.literal)) {
     return null;
   }
   const fieldReference = findRestrictedFieldReference(typeCheckBlock, objectType.exprName.text, indexType.literal.text);
@@ -6745,7 +6427,7 @@ function findRestrictedFieldReference(root, instanceName, fieldName) {
     if (result !== null) {
       return;
     }
-    if (ts34.isTypeQueryNode(node) && ts34.isQualifiedName(node.exprName) && ts34.isIdentifier(node.exprName.left) && node.exprName.left.text === instanceName && node.exprName.right.text === fieldName) {
+    if (ts31.isTypeQueryNode(node) && ts31.isQualifiedName(node.exprName) && ts31.isIdentifier(node.exprName.left) && node.exprName.left.text === instanceName && node.exprName.right.text === fieldName) {
       result = node.exprName;
       return;
     }
@@ -6760,7 +6442,7 @@ function findVariableDeclaration(root, name) {
     if (result !== null) {
       return;
     }
-    if (ts34.isVariableDeclaration(node) && ts34.isIdentifier(node.name) && node.name.text === name) {
+    if (ts31.isVariableDeclaration(node) && ts31.isIdentifier(node.name) && node.name.text === name) {
       result = node;
       return;
     }
@@ -6771,6 +6453,7 @@ function findVariableDeclaration(root, name) {
 }
 
 export {
+  ErrorCode,
   DOC_PAGE_BASE_URL,
   replaceTsWithNgInErrors,
   ngErrorCode,
@@ -6780,6 +6463,7 @@ export {
   makeDiagnostic,
   makeDiagnosticChain,
   makeRelatedInformation,
+  addDiagnosticChain,
   isFatalDiagnosticError,
   isLocalCompilationDiagnostics,
   ExtendedTemplateDiagnosticName,
@@ -6875,10 +6559,6 @@ export {
   PotentialImportKind,
   PotentialImportMode,
   SymbolKind,
-  makeTemplateDiagnostic,
-  getTypeCheckId,
-  RegistryDomSchemaChecker,
-  ReferenceEmitEnvironment,
   TypeParameterEmitter,
   tempPrint,
   TcbInliningRequirement,
@@ -6888,10 +6568,8 @@ export {
   findTypeCheckBlock,
   findSourceLocation,
   ensureTypeCheckFilePreparationImports,
+  checkIfGenericTypeBoundsCanBeEmitted,
   generateTcbTypeParameters,
-  generateInlineTypeCtor,
-  requiresInlineTypeCtor,
-  Environment,
   SymbolBuilder
 };
 /**
@@ -6908,4 +6586,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-XUIG55P3.js.map
+//# sourceMappingURL=chunk-OM2CJ6KU.js.map
