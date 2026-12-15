@@ -3475,6 +3475,11 @@ function extractHostBindings(members, evaluator, coreModule, compilationMode, ho
           throw createValueHasWrongTypeError(decorator.node, resolved, `@HostBinding's argument must be a string`);
         }
         hostPropertyName = resolved;
+        if (hostPropertyName.startsWith("[") && hostPropertyName.endsWith("]")) {
+          const inner = hostPropertyName.slice(1, -1);
+          const suggestion = inner.length > 0 ? ` Use '${inner}' instead.` : "";
+          throw new FatalDiagnosticError(ErrorCode.HOST_BINDING_PARSE_ERROR, decorator.node, `@HostBinding property name '${hostPropertyName}' cannot be wrapped in square brackets.${suggestion}`);
+        }
       }
       if (ts16.isDecorator(decorator.node)) {
         const member2 = decorator.node.parent;
@@ -3518,6 +3523,11 @@ function extractHostBindings(members, evaluator, coreModule, compilationMode, ho
           throw createValueHasWrongTypeError(decorator.args[0], resolved, `@HostListener's event name argument must be a string`);
         }
         eventName = resolved;
+        if (eventName.startsWith("(") && eventName.endsWith(")")) {
+          const inner = eventName.slice(1, -1);
+          const suggestion = inner.length > 0 ? ` Use '${inner}' instead.` : "";
+          throw new FatalDiagnosticError(ErrorCode.HOST_BINDING_PARSE_ERROR, decorator.node, `@HostListener event name '${eventName}' cannot be wrapped in parentheses.${suggestion}`);
+        }
         if (decorator.args.length === 2) {
           const expression = decorator.args[1];
           const resolvedArgs = evaluator.evaluate(decorator.args[1]);
@@ -15312,4 +15322,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-VIS7X5QI.js.map
+//# sourceMappingURL=chunk-RVZKEDVO.js.map
