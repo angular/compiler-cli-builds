@@ -120,3 +120,4 @@ export declare class TraitCompiler implements ProgramTypeCheckAdapter {
     get diagnostics(): ReadonlyArray<ts.Diagnostic>;
     get exportStatements(): Map<string, Map<string, [string, string]>>;
 }
+export declare function formatDecoratorCollisionMessage(first: Decorator, second: Decorator): string;

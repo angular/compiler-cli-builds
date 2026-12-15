@@ -10,7 +10,7 @@ import ts from 'typescript';
 import { ImportedFile, ModuleResolver, Reference, ReferenceEmitter } from '../../../imports';
 import { ForeignFunctionResolver, PartialEvaluator } from '../../../partial_evaluator';
 import { ClassDeclaration, Decorator, Import, ImportedTypeValueReference, LocalTypeValueReference, ReflectionHost, TypeValueReference } from '../../../reflection';
-import { CompileResult } from '../../../transform';
+import { CompileResult, DetectResult } from '../../../transform';
 /** Module name of the framework core. */
 export declare const CORE_MODULE = "@angular/core";
 /**
@@ -45,6 +45,7 @@ export declare function isAngularCore(decorator: Decorator): decorator is Decora
  */
 export declare function isAngularCoreReferenceWithPotentialAliasing(reference: Reference, symbolName: string, isCore: boolean): boolean;
 export declare function findAngularDecorator(decorators: Decorator[], name: string, isCore: boolean): Decorator | undefined;
+export declare function detectAngularDecorator(decorators: Decorator[], name: string, isCore: boolean): DetectResult<Decorator> | undefined;
 export declare function isAngularDecorator(decorator: Decorator, name: string, isCore: boolean): boolean;
 export declare function getAngularDecorators(decorators: Decorator[], names: readonly string[], isCore: boolean): Decorator[];
 /**

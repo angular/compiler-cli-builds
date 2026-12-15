@@ -40,8 +40,9 @@ import {
   compileDeclareFactory,
   compileNgFactoryDefField,
   declarationTransformFactory,
+  detectAngularDecorator,
   extractClassMetadata,
-  findAngularDecorator,
+  formatDecoratorCollisionMessage,
   isShim,
   ivyTransformFactory,
   signalMetadataTransform,
@@ -49,7 +50,7 @@ import {
   tryParseInitializerApi,
   untagAllTsFiles,
   wrapTypeReference
-} from "./chunk-XYJCHXTS.js";
+} from "./chunk-VIS7X5QI.js";
 import {
   AbsoluteModuleStrategy,
   AliasStrategy,
@@ -3939,29 +3940,17 @@ var ServiceDecoratorHandler = class {
   precedence = HandlerPrecedence.SHARED;
   name = "ServiceDecoratorHandler";
   detect(node, decorators) {
-    if (!decorators) {
-      return void 0;
-    }
-    const decorator = findAngularDecorator(decorators, "Service", this.isCore);
-    if (decorator !== void 0) {
-      return {
-        trigger: decorator.node,
-        decorator,
-        metadata: decorator
-      };
-    } else {
-      return void 0;
-    }
+    return decorators ? detectAngularDecorator(decorators, "Service", this.isCore) : void 0;
   }
   analyze(node, decorator) {
     this.perf.eventCount(PerfEvent.AnalyzeService);
     const decorators = this.reflector.getDecoratorsOfDeclaration(node);
     let diagnostics;
     if (decorators !== null && decorators.length > 1) {
-      const nonServiceDecorator = decorators.find((decorator2) => decorator2.import?.from === "@angular/core" && decorator2.name !== "Service");
+      const nonServiceDecorator = decorators.find((d) => d.import?.from === "@angular/core" && d.import.name !== "Service");
       if (nonServiceDecorator) {
         diagnostics ??= [];
-        diagnostics.push(makeDiagnostic(ErrorCode.DECORATOR_COLLISION, nonServiceDecorator.node, "Cannot apply more than one Angular decorator on an @Service class."));
+        diagnostics.push(makeDiagnostic(ErrorCode.DECORATOR_COLLISION, nonServiceDecorator.node, formatDecoratorCollisionMessage(decorator, nonServiceDecorator)));
       }
     }
     return {
@@ -5389,4 +5378,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-6IARI2AA.js.map
+//# sourceMappingURL=chunk-HZG566AY.js.map

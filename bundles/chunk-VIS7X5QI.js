@@ -445,6 +445,29 @@ function isAngularCoreReferenceWithPotentialAliasing(reference, symbolName, isCo
 function findAngularDecorator(decorators, name, isCore) {
   return decorators.find((decorator) => isAngularDecorator2(decorator, name, isCore));
 }
+function detectAngularDecorator(decorators, name, isCore) {
+  let first;
+  let duplicate;
+  for (const decorator of decorators) {
+    if (isAngularDecorator2(decorator, name, isCore)) {
+      if (first === void 0) {
+        first = decorator;
+      } else {
+        duplicate = decorator;
+        break;
+      }
+    }
+  }
+  if (first === void 0) {
+    return void 0;
+  }
+  return {
+    trigger: first.node,
+    decorator: first,
+    duplicateDecorator: duplicate,
+    metadata: first
+  };
+}
 function isAngularDecorator2(decorator, name, isCore) {
   if (isCore) {
     return decorator.name === name;
@@ -1143,6 +1166,10 @@ var TraitCompiler = class {
     let record = this.recordFor(clazz);
     let foundTraits = [];
     const nonNgDecoratorsInLocalMode = this.compilationMode === CompilationMode.LOCAL ? new Set(decorators) : null;
+    let primaryCount = record?.hasPrimaryHandler ? 1 : 0;
+    let earliestPrimary = record?.traits.find((t) => t.handler.precedence === HandlerPrecedence.PRIMARY)?.detected.decorator ?? null;
+    let secondPrimary = null;
+    let duplicateCollision = null;
     for (const handler of this.handlers) {
       const result = handler.detect(clazz, decorators);
       if (result === void 0) {
@@ -1154,7 +1181,6 @@ var TraitCompiler = class {
       const isPrimaryHandler = handler.precedence === HandlerPrecedence.PRIMARY;
       const isWeakHandler = handler.precedence === HandlerPrecedence.WEAK;
       const trait = Trait.pending(handler, result);
-      foundTraits.push(trait);
       if (record === null) {
         record = {
           node: clazz,
@@ -1169,30 +1195,47 @@ var TraitCompiler = class {
           this.fileToClasses.set(sf, /* @__PURE__ */ new Set());
         }
         this.fileToClasses.get(sf).add(clazz);
+        foundTraits.push(trait);
       } else {
         if (!isWeakHandler && record.hasWeakHandlers) {
           record.traits = record.traits.filter((field) => field.handler.precedence !== HandlerPrecedence.WEAK);
+          foundTraits = foundTraits.filter((field) => field.handler.precedence !== HandlerPrecedence.WEAK);
+          if (duplicateCollision?.isWeak) {
+            duplicateCollision = null;
+          }
           record.hasWeakHandlers = false;
         } else if (isWeakHandler && !record.hasWeakHandlers) {
           continue;
         }
-        if (isPrimaryHandler && record.hasPrimaryHandler) {
-          record.metaDiagnostics = [
-            {
-              category: ts4.DiagnosticCategory.Error,
-              code: ngErrorCode(ErrorCode.DECORATOR_COLLISION),
-              file: getSourceFile(clazz),
-              start: clazz.getStart(void 0, false),
-              length: clazz.getWidth(),
-              messageText: "Two incompatible decorators on class"
-            }
-          ];
-          record.traits = foundTraits = [];
-          break;
-        }
         record.traits.push(trait);
+        foundTraits.push(trait);
         record.hasPrimaryHandler = record.hasPrimaryHandler || isPrimaryHandler;
       }
+      if (isPrimaryHandler) {
+        primaryCount++;
+        const dec = result.decorator;
+        if (dec !== null) {
+          if (earliestPrimary === null || isEarlierDecorator(dec, earliestPrimary)) {
+            secondPrimary = earliestPrimary;
+            earliestPrimary = dec;
+          } else if (secondPrimary === null || isEarlierDecorator(dec, secondPrimary)) {
+            secondPrimary = dec;
+          }
+        }
+      }
+      if (result.duplicateDecorator !== void 0 && (duplicateCollision === null || isEarlierDecorator(result.duplicateDecorator, duplicateCollision.second))) {
+        duplicateCollision = {
+          first: result.decorator,
+          second: result.duplicateDecorator,
+          isWeak: isWeakHandler
+        };
+      }
+    }
+    if (record !== null && (primaryCount > 1 || duplicateCollision !== null)) {
+      const useDuplicate = duplicateCollision !== null && (primaryCount <= 1 || secondPrimary !== null && isEarlierDecorator(duplicateCollision.second, secondPrimary));
+      const [first, second] = useDuplicate ? [duplicateCollision.first, duplicateCollision.second] : [earliestPrimary, secondPrimary];
+      record.metaDiagnostics = [makeDecoratorCollisionDiagnostic(clazz, first, second)];
+      record.traits = foundTraits = [];
     }
     if (nonNgDecoratorsInLocalMode !== null && nonNgDecoratorsInLocalMode.size > 0 && record !== null && record.metaDiagnostics === null) {
       const compilationModeName = this.emitDeclarationOnly ? "experimental declaration-only emission" : "local compilation";
@@ -1499,6 +1542,26 @@ var TraitCompiler = class {
 };
 function containsErrors(diagnostics) {
   return diagnostics !== null && diagnostics.some((diag) => diag.category === ts4.DiagnosticCategory.Error);
+}
+function isEarlierDecorator(a, b) {
+  return a.node.pos >= 0 && b.node.pos >= 0 && a.node.pos < b.node.pos;
+}
+function formatDecoratorCollisionMessage(first, second) {
+  const [a, b] = isEarlierDecorator(second, first) ? [second, first] : [first, second];
+  const firstName = a.import?.from === "@angular/core" ? a.import.name : a.name;
+  const secondName = b.import?.from === "@angular/core" ? b.import.name : b.name;
+  return firstName === secondName ? `Cannot apply @${firstName} decorator more than once on the same class` : `Cannot combine @${firstName} and @${secondName} decorators on the same class`;
+}
+function makeDecoratorCollisionDiagnostic(clazz, first, second) {
+  const messageText = first !== null && second !== null ? formatDecoratorCollisionMessage(first, second) : "Two incompatible decorators on class";
+  return {
+    category: ts4.DiagnosticCategory.Error,
+    code: ngErrorCode(ErrorCode.DECORATOR_COLLISION),
+    file: getSourceFile(clazz),
+    start: clazz.getStart(void 0, false),
+    length: clazz.getWidth(),
+    messageText
+  };
 }
 
 // packages/compiler-cli/src/ngtsc/transform/src/declaration.js
@@ -6267,8 +6330,7 @@ var DirectiveDecoratorHandler = class {
       const angularField = this.findClassFieldWithAngularFeatures(node);
       return angularField ? { trigger: angularField.node, decorator: null, metadata: null } : void 0;
     } else {
-      const decorator = findAngularDecorator(decorators, "Directive", this.isCore);
-      return decorator ? { trigger: decorator.node, decorator, metadata: decorator } : void 0;
+      return detectAngularDecorator(decorators, "Directive", this.isCore);
     }
   }
   analyze(node, decorator) {
@@ -6685,19 +6747,7 @@ var NgModuleDecoratorHandler = class {
   precedence = HandlerPrecedence.PRIMARY;
   name = "NgModuleDecoratorHandler";
   detect(node, decorators) {
-    if (!decorators) {
-      return void 0;
-    }
-    const decorator = findAngularDecorator(decorators, "NgModule", this.isCore);
-    if (decorator !== void 0) {
-      return {
-        trigger: decorator.node,
-        decorator,
-        metadata: decorator
-      };
-    } else {
-      return void 0;
-    }
+    return decorators ? detectAngularDecorator(decorators, "NgModule", this.isCore) : void 0;
   }
   analyze(node, decorator) {
     this.perf.eventCount(PerfEvent.AnalyzeNgModule);
@@ -13148,19 +13198,7 @@ var ComponentDecoratorHandler = class {
   precedence = HandlerPrecedence.PRIMARY;
   name = "ComponentDecoratorHandler";
   detect(node, decorators) {
-    if (!decorators) {
-      return void 0;
-    }
-    const decorator = findAngularDecorator(decorators, "Component", this.isCore);
-    if (decorator !== void 0) {
-      return {
-        trigger: decorator.node,
-        decorator,
-        metadata: decorator
-      };
-    } else {
-      return void 0;
-    }
+    return decorators ? detectAngularDecorator(decorators, "Component", this.isCore) : void 0;
   }
   preanalyze(node, decorator) {
     if (!this.resourceLoader.canPreload) {
@@ -14576,19 +14614,7 @@ var InjectableDecoratorHandler = class {
   precedence = HandlerPrecedence.SHARED;
   name = "InjectableDecoratorHandler";
   detect(node, decorators) {
-    if (!decorators) {
-      return void 0;
-    }
-    const decorator = findAngularDecorator(decorators, "Injectable", this.isCore);
-    if (decorator !== void 0) {
-      return {
-        trigger: decorator.node,
-        decorator,
-        metadata: decorator
-      };
-    } else {
-      return void 0;
-    }
+    return decorators ? detectAngularDecorator(decorators, "Injectable", this.isCore) : void 0;
   }
   analyze(node, decorator) {
     this.perf.eventCount(PerfEvent.AnalyzeInjectable);
@@ -14853,19 +14879,7 @@ var PipeDecoratorHandler = class {
   precedence = HandlerPrecedence.PRIMARY;
   name = "PipeDecoratorHandler";
   detect(node, decorators) {
-    if (!decorators) {
-      return void 0;
-    }
-    const decorator = findAngularDecorator(decorators, "Pipe", this.isCore);
-    if (decorator !== void 0) {
-      return {
-        trigger: decorator.node,
-        decorator,
-        metadata: decorator
-      };
-    } else {
-      return void 0;
-    }
+    return decorators ? detectAngularDecorator(decorators, "Pipe", this.isCore) : void 0;
   }
   isStandalone(decorator) {
     return parseStandaloneOption(decorator, this.evaluator, this.implicitStandaloneValue);
@@ -15225,6 +15239,7 @@ function angularJitApplicationTransform(program, isCore = false, shouldTransform
 export {
   getDownlevelDecoratorsTransform,
   findAngularDecorator,
+  detectAngularDecorator,
   getAngularDecorators,
   unwrapExpression,
   createForwardRefResolver,
@@ -15239,6 +15254,7 @@ export {
   ActivePerfRecorder,
   DelegatingPerfRecorder,
   TraitCompiler,
+  formatDecoratorCollisionMessage,
   DtsTransformRegistry,
   declarationTransformFactory,
   ivyTransformFactory,
@@ -15296,4 +15312,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-XYJCHXTS.js.map
+//# sourceMappingURL=chunk-VIS7X5QI.js.map
