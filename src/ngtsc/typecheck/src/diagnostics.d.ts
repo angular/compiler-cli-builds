@@ -23,3 +23,20 @@ export declare function shouldReportDiagnostic(diagnostic: ts.Diagnostic): boole
  * file from being reported as type-check errors.
  */
 export declare function translateDiagnostic(diagnostic: ts.Diagnostic, resolver: TypeCheckSourceResolver): TemplateDiagnostic | null;
+/**
+ * Template and host binding expressions read bare names from the component instance (`foo` is
+ * `this.foo`), so a symbol that is imported or declared in the component's file, or a global, can't
+ * be used directly. When TS reports that such a property doesn't exist, checks whether the name
+ * refers to a value in the file or a global. If so, returns a sentence suggesting to expose it as a
+ * member of the class, e.g. `protected readonly foo = foo;`. Otherwise returns `null`.
+ *
+ * @param tsDiagnostic Diagnostic reported by TS in a type-check block.
+ * @param componentFile Source file declaring the component or directive.
+ * @param typeChecker Type checker of the program containing the type-check block.
+ */
+export declare function getExposeSymbolSuggestion(tsDiagnostic: ts.Diagnostic, componentFile: ts.SourceFile, typeChecker: ts.TypeChecker): string | null;
+/**
+ * Appends the suggestion from `getExposeSymbolSuggestion` (if any) to the message of a translated
+ * template diagnostic.
+ */
+export declare function addExposeSymbolSuggestion<T extends ts.Diagnostic>(templateDiagnostic: T, tsDiagnostic: ts.Diagnostic, componentFile: ts.SourceFile, typeChecker: ts.TypeChecker): T;
