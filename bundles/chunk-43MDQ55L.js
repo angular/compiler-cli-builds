@@ -10414,7 +10414,7 @@ function adaptTypeCheckBlockMetadata(ref, meta, env, reflector, genericContextBe
       animationTriggerNames: dir.animationTriggerNames,
       ngTemplateGuards: dir.ngTemplateGuards,
       hasNgTemplateContextGuard: dir.hasNgTemplateContextGuard,
-      hasNgFieldDirective: ts35.isClassDeclaration(dir.ref.node) && dir.ref.node.members.some((member) => ts35.isPropertyDeclaration(member) && ts35.isComputedPropertyName(member.name) && ts35.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective"),
+      hasNgFieldDirective: hasNgFieldDirective(dir.ref),
       coercedInputFields: dir.coercedInputFields,
       restrictedInputFields: dir.restrictedInputFields,
       stringLiteralInputFields: dir.stringLiteralInputFields,
@@ -10613,6 +10613,20 @@ function extractNameFromExpr(node) {
     return receiver !== null ? `${receiver}.${node.name.text}` : null;
   }
   return null;
+}
+function hasNgFieldDirective(ref) {
+  if (!ts35.isClassDeclaration(ref.node)) {
+    return false;
+  }
+  const hasDirectProperty = ref.node.members.some((member) => ts35.isPropertyDeclaration(member) && ts35.isComputedPropertyName(member.name) && ts35.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective");
+  if (hasDirectProperty) {
+    return true;
+  }
+  if (ref.node.name == null) {
+    return false;
+  }
+  const hasOnMergedDeclaration = ref.node.getSourceFile().statements.some((stmt) => ts35.isInterfaceDeclaration(stmt) && stmt.name.text === ref.node.name.text && stmt.members.some((member) => ts35.isPropertySignature(member) && ts35.isComputedPropertyName(member.name) && ts35.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective"));
+  return hasOnMergedDeclaration;
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_check_file.js
@@ -15488,4 +15502,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-IFJP2VMH.js.map
+//# sourceMappingURL=chunk-43MDQ55L.js.map
