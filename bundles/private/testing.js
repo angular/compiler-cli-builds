@@ -502,7 +502,11 @@ var NGP_INTENTIONAL_BEHAVIOR_DIFFERENCES = /* @__PURE__ */ new Set([
   "compliance tests (partial compile) [r3_compiler_compliance/import_reuse] should refer to host directives through the imports of the author",
   "compliance tests (partial compile) [r3_view_compiler_listener] should not assume that $event is referring to an event object inside a property",
   "compliance tests (partial compile) [r3_view_compiler_styling/component_animations] should generate animation host binding and listener code for directives",
-  "compliance tests (partial compile) [r3_view_compiler_styling/component_animations] should generate animation listeners"
+  "compliance tests (partial compile) [r3_view_compiler_styling/component_animations] should generate animation listeners",
+  // The preprocessor intentionally does not support the internal `externalRuntimeStyles` option.
+  // The partial compile suite ignores the case's `compilationModeFilter`, so it runs there too.
+  "compliance tests (full compile) [r3_view_compiler_styling/component_styles] should emit external runtime styles component feature for file-based styles when 'externalRuntimeStyles' option is enabled",
+  "compliance tests (partial compile) [r3_view_compiler_styling/component_styles] should emit external runtime styles component feature for file-based styles when 'externalRuntimeStyles' option is enabled"
 ]);
 var NGP_KNOWN_NGTSC_FAILURES = /* @__PURE__ */ new Set([
   "import generation should report an error when a library entry-point does not export the symbol",
