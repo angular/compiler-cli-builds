@@ -457,7 +457,7 @@ import semver2 from "semver";
 // packages/compiler-cli/linker/src/file_linker/partial_linkers/util.js
 import { createMayBeForwardRefExpression, outputAst as o2 } from "@angular/compiler";
 import semver from "semver";
-var PLACEHOLDER_VERSION = "22.4.0-next.2+sha-4854ad4";
+var PLACEHOLDER_VERSION = "22.4.0-next.2+sha-e78f945";
 function wrapReference(wrapped) {
   return { value: wrapped, type: wrapped };
 }
@@ -1409,4 +1409,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-UNO2D3NI.js.map
+//# sourceMappingURL=chunk-ETFSV3EH.js.map

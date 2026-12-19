@@ -5,13 +5,13 @@
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-import { AbsoluteSourceSpan, AST, BoundTarget, ForeignComponentMeta, LiteralPrimitive, ParseSourceSpan, PropertyRead, ReferenceTarget, SafePropertyRead, TemplateEntity, TmplAstBoundAttribute, TmplAstBoundEvent, TmplAstElement, TmplAstHostElement, TmplAstNode, TmplAstReference, TmplAstTemplate, TmplAstTextAttribute, TypeCheckingConfig } from '@angular/compiler';
+import { AbsoluteSourceSpan, AST, BoundTarget, ClassPropertyMapping, ForeignComponentMeta, InputOrOutput, LiteralPrimitive, MatchSource, ParseSourceSpan, PropertyRead, ReferenceTarget, SafePropertyRead, TemplateEntity, TmplAstBoundAttribute, TmplAstBoundEvent, TmplAstElement, TmplAstHostElement, TmplAstNode, TmplAstReference, TmplAstTemplate, TmplAstTextAttribute, TypeCheckingConfig } from '@angular/compiler';
 import ts from 'typescript';
 import { ErrorCode } from '../../diagnostics';
 import { AbsoluteFsPath } from '../../file_system';
 import { Reference, ReferenceEmitter } from '../../imports';
 import { IncrementalBuild } from '../../incremental/api';
-import { MetadataReader, MetadataReaderWithIndex, NgModuleIndex, NgModuleMeta, PipeMeta } from '../../metadata';
+import { InputMapping, HostDirectiveMeta, MetadataReader, MetadataReaderWithIndex, NgModuleIndex, NgModuleMeta, PipeMeta } from '../../metadata';
 import { PerfRecorder } from '../../perf';
 import { ProgramDriver } from '../../program_driver';
 import { ClassDeclaration, ReflectionHost } from '../../reflection';
@@ -29,11 +29,11 @@ export declare class TypeCheckableDirectiveMetaAdapter implements SymbolDirectiv
     getReferenceTargetNode(): ts.ClassDeclaration | null;
     get selector(): string | null;
     get isComponent(): boolean;
-    get inputs(): import("@angular/compiler").ClassPropertyMapping<import("../../metadata").InputMapping>;
-    get outputs(): import("@angular/compiler").ClassPropertyMapping<import("@angular/compiler").InputOrOutput>;
+    get inputs(): ClassPropertyMapping<InputMapping>;
+    get outputs(): ClassPropertyMapping<InputOrOutput>;
     get isStructural(): boolean;
-    get hostDirectives(): import("../../metadata").HostDirectiveMeta[] | null;
-    get matchSource(): import("@angular/compiler").MatchSource;
+    get hostDirectives(): HostDirectiveMeta[] | null;
+    get matchSource(): MatchSource;
 }
 export declare class BoundTargetAdapter implements SymbolBoundTarget {
     private delegate;

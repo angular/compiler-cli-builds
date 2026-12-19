@@ -14,7 +14,7 @@ import {
   hasIgnoreForDiagnosticsMarker,
   isInHostBindingTcb,
   readSpanComment
-} from "../chunk-OM2CJ6KU.js";
+} from "../chunk-RDOG2MHT.js";
 import "../chunk-OLDMI3RF.js";
 import "../chunk-UTWH365F.js";
 import "../chunk-KWAGEHJJ.js";

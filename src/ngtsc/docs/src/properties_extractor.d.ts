@@ -7,7 +7,7 @@
  */
 import ts from 'typescript';
 import { ClassDeclaration } from '../../reflection';
-import { MemberEntry, MemberTags, MethodEntry, PropertyEntry } from './entities';
+import { GenericEntry, MemberEntry, MemberTags, MethodEntry, PropertyEntry } from './entities';
 /** A class member declaration that is *like* a property (including accessors) */
 type PropertyDeclarationLike = ts.PropertyDeclaration | ts.AccessorDeclaration;
 /** Type representing either a class declaration ro an interface declaration. */
@@ -36,7 +36,7 @@ export declare abstract class PropertiesExtractor {
     /** Extract docs info specific to classes. */
     extract(): {
         members: MemberEntry[];
-        generics: import("./entities").GenericEntry[];
+        generics: GenericEntry[];
     };
     /** Extracts doc info for a class's members. */
     protected extractAllClassMembers(): MemberEntry[];

@@ -6,15 +6,15 @@
  * found in the LICENSE file at https://angular.dev/license
  */
 import ts from 'typescript';
-import { EntryType } from './entities';
+import { EntryType, JsDocTagEntry, GenericEntry } from './entities';
 /** Extract the documentation entry for a type alias. */
 export declare function extractTypeAlias(declaration: ts.TypeAliasDeclaration): {
     name: string;
     type: string;
     entryType: EntryType;
-    generics: import("./entities").GenericEntry[];
+    generics: GenericEntry[];
     rawComment: string;
     description: string;
-    jsdocTags: import("./entities").JsDocTagEntry[];
+    jsdocTags: JsDocTagEntry[];
     members: never[];
 };

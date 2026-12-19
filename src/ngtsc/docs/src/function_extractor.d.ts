@@ -6,7 +6,7 @@
  * found in the LICENSE file at https://angular.dev/license
  */
 import ts from 'typescript';
-import { EntryType, FunctionEntry, ParameterEntry } from './entities';
+import { EntryType, FunctionEntry, JsDocTagEntry, GenericEntry, ParameterEntry } from './entities';
 export type FunctionLike = ts.FunctionDeclaration | ts.MethodDeclaration | ts.MethodSignature | ts.CallSignatureDeclaration | ts.ConstructSignatureDeclaration | ts.ConstructorDeclaration;
 export declare class FunctionExtractor {
     private name;
@@ -21,9 +21,9 @@ export declare function extractCallSignatures(name: string, typeChecker: ts.Type
     name: string;
     entryType: EntryType;
     description: string;
-    generics: import("./entities").GenericEntry[];
+    generics: GenericEntry[];
     isNewType: boolean;
-    jsdocTags: import("./entities").JsDocTagEntry[];
+    jsdocTags: JsDocTagEntry[];
     params: ParameterEntry[];
     rawComment: string;
     returnType: string;

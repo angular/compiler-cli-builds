@@ -90,7 +90,7 @@ export declare class ComponentDecoratorHandler implements DecoratorHandler<Decor
     /** Whether generated code for a component can defer its dependencies. */
     private readonly canDeferDeps;
     private extractTemplateOptions;
-    readonly precedence = HandlerPrecedence.PRIMARY;
+    readonly precedence: HandlerPrecedence.PRIMARY;
     readonly name = "ComponentDecoratorHandler";
     detect(node: ClassDeclaration, decorators: Decorator[] | null): DetectResult<Decorator> | undefined;
     preanalyze(node: ClassDeclaration, decorator: Readonly<Decorator>): Promise<void> | undefined;

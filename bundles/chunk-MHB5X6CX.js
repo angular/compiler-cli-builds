@@ -82,7 +82,7 @@ import {
   translateStatement,
   translateType,
   typeNodeToValueExpr
-} from "./chunk-OM2CJ6KU.js";
+} from "./chunk-RDOG2MHT.js";
 import {
   absoluteFrom,
   absoluteFromSourceFile,
@@ -15502,4 +15502,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-43MDQ55L.js.map
+//# sourceMappingURL=chunk-MHB5X6CX.js.map

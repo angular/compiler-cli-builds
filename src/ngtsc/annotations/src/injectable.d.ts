@@ -44,7 +44,7 @@ export declare class InjectableDecoratorHandler implements DecoratorHandler<Deco
      * If false then there is no error and a new ɵprov property is not added.
      */
     errorOnDuplicateProv?: boolean);
-    readonly precedence = HandlerPrecedence.SHARED;
+    readonly precedence: HandlerPrecedence.SHARED;
     readonly name = "InjectableDecoratorHandler";
     detect(node: ClassDeclaration, decorators: Decorator[] | null): DetectResult<Decorator> | undefined;
     analyze(node: ClassDeclaration, decorator: Readonly<Decorator>): AnalysisOutput<InjectableHandlerData>;

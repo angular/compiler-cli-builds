@@ -25,7 +25,7 @@ export declare class ServiceDecoratorHandler implements DecoratorHandler<Decorat
     private includeClassMetadata;
     private readonly compilationMode;
     constructor(reflector: ReflectionHost, evaluator: PartialEvaluator, isCore: boolean, perf: PerfRecorder, includeClassMetadata: boolean, compilationMode: CompilationMode);
-    readonly precedence = HandlerPrecedence.SHARED;
+    readonly precedence: HandlerPrecedence.SHARED;
     readonly name = "ServiceDecoratorHandler";
     detect(node: ClassDeclaration, decorators: Decorator[] | null): DetectResult<Decorator> | undefined;
     analyze(node: ClassDeclaration, decorator: Readonly<Decorator>): AnalysisOutput<ServiceHandlerData>;
