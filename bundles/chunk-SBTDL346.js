@@ -82,7 +82,7 @@ import {
   translateStatement,
   translateType,
   typeNodeToValueExpr
-} from "./chunk-RDOG2MHT.js";
+} from "./chunk-MHPKTB2E.js";
 import {
   absoluteFrom,
   absoluteFromSourceFile,
@@ -9986,6 +9986,7 @@ var Environment = class extends ReferenceEmitEnvironment {
     typeCtor: 1
   };
   typeCtors = /* @__PURE__ */ new Map();
+  typeCtorInputs = /* @__PURE__ */ new Map();
   typeCtorStatements = [];
   pipeInsts = /* @__PURE__ */ new Map();
   pipeInstStatements = [];
@@ -9994,6 +9995,12 @@ var Environment = class extends ReferenceEmitEnvironment {
     super(importManager, refEmitter, contextFile);
     this.config = config;
     this.copiedSourceOriginPath = copiedSourceOriginPath;
+  }
+  hasTypeCtorInputs(dirKey) {
+    return this.typeCtorInputs.has(dirKey);
+  }
+  registerTypeCtorInputs(dirKey, inputs) {
+    this.typeCtorInputs.set(dirKey, inputs);
   }
   /**
    * Get an expression referring to a type constructor for the given directive.
@@ -10016,7 +10023,7 @@ var Environment = class extends ReferenceEmitEnvironment {
         fnName,
         body: true,
         fields: {
-          inputs: dir.inputs
+          inputs: this.typeCtorInputs.get(dir.ref.key) ?? dir.inputs
           // TODO: support queries
         },
         coercedInputFields: dir.coercedInputFields
@@ -10381,29 +10388,35 @@ function adaptTypeCheckBlockMetadata(ref, meta, env, reflector, genericContextBe
     refCache.set(ref2, result);
     return result;
   };
+  const convertInputs = (inputs) => ClassPropertyMapping2.fromMappedObject(inputs.toJointMappedObject((input) => {
+    return {
+      classPropertyName: input.classPropertyName,
+      bindingPropertyName: input.bindingPropertyName,
+      required: input.required,
+      isSignal: input.isSignal,
+      transformType: (() => {
+        if (input.transform != null) {
+          const node = translateType(new TransplantedType(input.transform.type), env.contextFile, reflector, env.refEmitter, env.importManager);
+          return tempPrint(node, env.contextFile);
+        }
+        return void 0;
+      })()
+    };
+  }));
   const convertDir = (dir) => {
     if (dirCache.has(dir))
       return dirCache.get(dir);
+    const dirRef = extractRef(dir.ref);
+    const needsInlineTypeCtor = requiresInlineTypeCtor(dir.ref.node, reflector, canReferenceType);
+    if (dir.isGeneric && dir.unfilteredInputs && !needsInlineTypeCtor && !env.hasTypeCtorInputs(dirRef.key)) {
+      env.registerTypeCtorInputs(dirRef.key, convertInputs(dir.unfilteredInputs));
+    }
     const tcbDir = {
       isComponent: dir.isComponent,
       name: dir.name,
       selector: dir.selector,
       exportAs: dir.exportAs,
-      inputs: ClassPropertyMapping2.fromMappedObject(dir.inputs.toJointMappedObject((input) => {
-        return {
-          classPropertyName: input.classPropertyName,
-          bindingPropertyName: input.bindingPropertyName,
-          required: input.required,
-          isSignal: input.isSignal,
-          transformType: (() => {
-            if (input.transform != null) {
-              const node = translateType(new TransplantedType(input.transform.type), env.contextFile, reflector, env.refEmitter, env.importManager);
-              return tempPrint(node, env.contextFile);
-            }
-            return void 0;
-          })()
-        };
-      })),
+      inputs: convertInputs(dir.inputs),
       outputs: dir.outputs,
       isStructural: dir.isStructural,
       isStandalone: dir.isStandalone,
@@ -10421,9 +10434,9 @@ function adaptTypeCheckBlockMetadata(ref, meta, env, reflector, genericContextBe
       undeclaredInputFields: dir.undeclaredInputFields,
       publicMethods: dir.publicMethods,
       matchSource: dir.matchSource,
-      ref: extractRef(dir.ref),
+      ref: dirRef,
       isGeneric: dir.isGeneric,
-      requiresInlineTypeCtor: requiresInlineTypeCtor(dir.ref.node, reflector, canReferenceType),
+      requiresInlineTypeCtor: needsInlineTypeCtor,
       ...adaptGenerics(
         dir.ref.node,
         env,
@@ -10774,7 +10787,7 @@ var TypeCheckContextImpl = class {
           // it comes from a .d.ts file. .d.ts declarations don't have bodies.
           body: !dirNode.getSourceFile().isDeclarationFile,
           fields: {
-            inputs: dir.inputs
+            inputs: dir.unfilteredInputs ?? dir.inputs
             // TODO(alxhub): support queries
           },
           coercedInputFields: dir.coercedInputFields
@@ -15502,4 +15515,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-MHB5X6CX.js.map
+//# sourceMappingURL=chunk-SBTDL346.js.map

@@ -145,7 +145,7 @@ var ErrorCode;
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.2+sha-83f5315";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.2+sha-306d831";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
@@ -4182,6 +4182,7 @@ var HostDirectivesResolver = class {
         ...hostMeta,
         matchSource: MatchSource2.HostDirective,
         inputs: ClassPropertyMapping3.fromMappedObject(this.filterMappings(hostMeta.inputs, current.inputs, resolveInput)),
+        unfilteredInputs: hostMeta.inputs,
         outputs: ClassPropertyMapping3.fromMappedObject(this.filterMappings(hostMeta.outputs, current.outputs, resolveOutput))
       });
     }
@@ -6586,4 +6587,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-RDOG2MHT.js.map
+//# sourceMappingURL=chunk-MHPKTB2E.js.map

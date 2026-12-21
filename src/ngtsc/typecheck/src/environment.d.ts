@@ -5,7 +5,7 @@
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-import { TcbDirectiveMetadata, TcbExpr, TcbPipeMetadata, TypeCheckingConfig } from '@angular/compiler';
+import { ClassPropertyMapping, TcbDirectiveMetadata, TcbExpr, TcbInputMapping, TcbPipeMetadata, TcbReferenceKey, TypeCheckingConfig } from '@angular/compiler';
 import ts from 'typescript';
 import { AbsoluteFsPath } from '../../file_system';
 import { ReferenceEmitter } from '../../imports';
@@ -26,11 +26,14 @@ export declare class Environment extends ReferenceEmitEnvironment {
     readonly config: TypeCheckingConfig;
     private nextIds;
     private typeCtors;
+    private typeCtorInputs;
     protected typeCtorStatements: TcbExpr[];
     private pipeInsts;
     protected pipeInstStatements: TcbExpr[];
     copiedSourceOriginPath?: AbsoluteFsPath;
     constructor(config: TypeCheckingConfig, importManager: ImportManager, refEmitter: ReferenceEmitter, contextFile: ts.SourceFile, copiedSourceOriginPath?: AbsoluteFsPath);
+    hasTypeCtorInputs(dirKey: TcbReferenceKey): boolean;
+    registerTypeCtorInputs(dirKey: TcbReferenceKey, inputs: ClassPropertyMapping<TcbInputMapping>): void;
     /**
      * Get an expression referring to a type constructor for the given directive.
      *
