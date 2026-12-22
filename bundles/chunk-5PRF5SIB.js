@@ -8072,7 +8072,7 @@ var CompletionEngine = class {
 // packages/compiler-cli/src/ngtsc/typecheck/src/context.js
 import { generateTypeCheckBlock as generateTypeCheckBlock2, ParseSourceFile as ParseSourceFile3, TcbGenericContextBehavior as TcbGenericContextBehavior2 } from "@angular/compiler";
 
-// node_modules/.aspect_rules_js/magic-string@1.4.5/node_modules/magic-string/dist/index.mjs
+// node_modules/.aspect_rules_js/magic-string@1.5.2/node_modules/magic-string/dist/index.mjs
 import { encode, encodeRangeMappings } from "@jridgewell/sourcemap-codec";
 var BitSet = class BitSet2 {
   constructor(arg) {
@@ -8097,13 +8097,19 @@ var BitSet = class BitSet2 {
   }
 };
 var Chunk = class Chunk2 {
-  constructor(start, end, content) {
+  constructor(start, end, content, source = null) {
     this.start = start;
     this.end = end;
-    this.original = content;
+    this._source = source;
+    if (source !== null) {
+      this._original = "";
+      this._content = "";
+    } else {
+      this._original = content;
+      this._content = content;
+    }
     this.intro = "";
     this.outro = "";
-    this.content = content;
     this.storeName = false;
     this.edited = false;
     this.replacesUntil = -1;
@@ -8111,17 +8117,31 @@ var Chunk = class Chunk2 {
     this.previous = null;
     this.next = null;
   }
+  get original() {
+    return this._source !== null ? this._source.slice(this.start, this.end) : this._original;
+  }
+  get content() {
+    return this.edited || this._source === null ? this._content : this._source.slice(this.start, this.end);
+  }
+  set content(value) {
+    this._content = value;
+  }
+  /** @internal */
+  get contentLength() {
+    return this.edited || this._source === null ? this._content.length : this.end - this.start;
+  }
   appendLeft(content) {
     this.outro += content;
   }
   appendRight(content) {
     this.intro = this.intro + content;
   }
-  clone() {
-    const chunk = new Chunk2(this.start, this.end, this.original);
+  clone(sourceOverride) {
+    const source = sourceOverride !== void 0 ? sourceOverride : this._source;
+    const chunk = source !== null ? new Chunk2(this.start, this.end, "", source) : new Chunk2(this.start, this.end, this._original);
     chunk.intro = this.intro;
     chunk.outro = this.outro;
-    chunk.content = this.content;
+    chunk._content = this._content;
     chunk.storeName = this.storeName;
     chunk.edited = this.edited;
     chunk.replacesUntil = this.replacesUntil;
@@ -8130,14 +8150,6 @@ var Chunk = class Chunk2 {
   }
   contains(index) {
     return this.start < index && index < this.end;
-  }
-  eachNext(fn) {
-    fn(this);
-    let chunk = this.next;
-    while (chunk) {
-      fn(chunk);
-      chunk = chunk.next;
-    }
   }
   eachPrevious(fn) {
     fn(this);
@@ -8148,7 +8160,7 @@ var Chunk = class Chunk2 {
     }
   }
   edit(content, storeName, contentOnly) {
-    this.content = content;
+    this._content = content;
     if (!contentOnly) {
       this.intro = "";
       this.outro = "";
@@ -8169,25 +8181,31 @@ var Chunk = class Chunk2 {
     this.replacesUntil = -1;
     this.replacedFrom = -1;
     if (this.edited) {
-      this.content = this.original;
+      this._content = this._source === null ? this._original : "";
       this.storeName = false;
       this.edited = false;
     }
   }
   split(index) {
-    const sliceIndex = index - this.start;
-    const originalBefore = this.original.slice(0, sliceIndex);
-    const originalAfter = this.original.slice(sliceIndex);
-    this.original = originalBefore;
-    const newChunk = new Chunk2(index, this.end, originalAfter);
+    let newChunk;
+    if (this._source !== null)
+      newChunk = new Chunk2(index, this.end, "", this._source);
+    else {
+      const sliceIndex = index - this.start;
+      const originalBefore = this._original.slice(0, sliceIndex);
+      const originalAfter = this._original.slice(sliceIndex);
+      this._original = originalBefore;
+      newChunk = new Chunk2(index, this.end, originalAfter);
+      if (!this.edited)
+        this._content = originalBefore;
+    }
     newChunk.outro = this.outro;
     this.outro = "";
     this.end = index;
     if (this.edited) {
       newChunk.edit("", false, true);
       newChunk.replacedFrom = this.replacedFrom;
-    } else
-      this.content = originalBefore;
+    }
     newChunk.next = this.next;
     if (newChunk.next)
       newChunk.next.previous = newChunk;
@@ -8196,15 +8214,19 @@ var Chunk = class Chunk2 {
     return newChunk;
   }
   toString() {
-    return this.intro + this.content + this.outro;
+    const content = this.edited || this._source === null ? this._content : this._source.slice(this.start, this.end);
+    if (!this.intro.length && !this.outro.length)
+      return content;
+    return this.intro + content + this.outro;
   }
   trimEnd(rx) {
     this.outro = this.outro.replace(rx, "");
     if (this.outro.length)
       return true;
-    const trimmed = this.content.replace(rx, "");
+    const content = this.content;
+    const trimmed = content.replace(rx, "");
     if (trimmed.length) {
-      if (trimmed !== this.content) {
+      if (trimmed !== content) {
         if (this.edited)
           this.edit(trimmed, this.storeName, true);
         else
@@ -8222,9 +8244,10 @@ var Chunk = class Chunk2 {
     this.intro = this.intro.replace(rx, "");
     if (this.intro.length)
       return true;
-    const trimmed = this.content.replace(rx, "");
+    const content = this.content;
+    const trimmed = content.replace(rx, "");
     if (trimmed.length) {
-      if (trimmed !== this.content) {
+      if (trimmed !== content) {
         if (this.edited)
           this.edit(trimmed, this.storeName, true);
         else {
@@ -8295,10 +8318,301 @@ var SourceMap = class {
     return `data:application/json;charset=utf-8;base64,${btoa(this.toString())}`;
   }
 };
-function getLocator(source) {
+var HALF_LEAF = 32;
+var HALF_NODE = 32;
+var BLeaf = class {
+  isLeaf = true;
+  keys;
+  vals;
+  next;
+  prev;
+  constructor(keys, vals) {
+    this.keys = keys;
+    this.vals = vals;
+    this.next = null;
+    this.prev = null;
+  }
+};
+var BNode = class {
+  isLeaf = false;
+  keys;
+  children;
+  constructor(keys, children) {
+    this.keys = keys;
+    this.children = children;
+  }
+};
+function searchLeaf(keys, len, index) {
+  let lo = 0;
+  let hi = len - 1;
+  while (lo < hi) {
+    const mid = lo + hi + 1 >> 1;
+    if (keys[mid] <= index)
+      lo = mid;
+    else
+      hi = mid - 1;
+  }
+  return lo;
+}
+function insertAt(arr, pos, value) {
+  const len = arr.length;
+  arr.push(value);
+  for (let i = len; i > pos; i--)
+    arr[i] = arr[i - 1];
+  arr[pos] = value;
+}
+var ChunkIndex = class ChunkIndex2 {
+  /** @internal */
+  root;
+  lastLeaf;
+  lastIdx;
+  originalLength;
+  size;
+  constructor(initialChunk) {
+    const leaf = new BLeaf([initialChunk.start], [initialChunk]);
+    this.root = leaf;
+    this.lastLeaf = leaf;
+    this.lastIdx = 0;
+    this.originalLength = initialChunk.end;
+    this.size = 1;
+  }
+  /**
+  * Builds a `ChunkIndex` for an existing chunk list covering `[0, originalLength)`.
+  * When `inOrder` is true (no `move()` has reordered the list), chunks are already
+  * sorted by `start` and appended in O(N) amortized time.
+  */
+  static fromChunks(firstChunk, originalLength, inOrder) {
+    const index = new ChunkIndex2(firstChunk);
+    index.originalLength = originalLength;
+    let prev = firstChunk;
+    let chunk = firstChunk.next;
+    if (inOrder)
+      while (chunk) {
+        index.insertAfterSplit(prev, chunk);
+        prev = chunk;
+        chunk = chunk.next;
+      }
+    else
+      while (chunk) {
+        index.insert(chunk);
+        chunk = chunk.next;
+      }
+    return index;
+  }
+  /**
+  * Returns the chunk whose original range contains `index` (`start <= index < end`),
+  * or `undefined` when `index` is out of `[0, originalLength)`.
+  */
+  findContaining(index) {
+    if (index < 0 || index >= this.originalLength)
+      return void 0;
+    let leaf = this.lastLeaf;
+    const vals = leaf.vals;
+    const len = vals.length;
+    const idx = this.lastIdx;
+    const c = vals[idx];
+    if (c.start <= index && index < c.end)
+      return c;
+    if (idx + 1 < len) {
+      const c1 = vals[idx + 1];
+      if (c1.start <= index && index < c1.end) {
+        this.lastIdx = idx + 1;
+        return c1;
+      }
+      if (idx + 2 < len) {
+        const c2 = vals[idx + 2];
+        if (c2.start <= index && index < c2.end) {
+          this.lastIdx = idx + 2;
+          return c2;
+        }
+      }
+    }
+    if (idx > 0) {
+      const c0 = vals[idx - 1];
+      if (c0.start <= index && index < c0.end) {
+        this.lastIdx = idx - 1;
+        return c0;
+      }
+    }
+    if (index >= leaf.keys[0] && index < vals[len - 1].end) {
+      const pos2 = searchLeaf(leaf.keys, len, index);
+      this.lastIdx = pos2;
+      return vals[pos2];
+    }
+    const nextLeaf = leaf.next;
+    if (nextLeaf !== null && index >= nextLeaf.keys[0] && index < nextLeaf.vals[nextLeaf.vals.length - 1].end) {
+      const pos2 = index < nextLeaf.vals[0].end ? 0 : searchLeaf(nextLeaf.keys, nextLeaf.keys.length, index);
+      this.lastLeaf = nextLeaf;
+      this.lastIdx = pos2;
+      return nextLeaf.vals[pos2];
+    }
+    const prevLeaf = leaf.prev;
+    if (prevLeaf !== null && index >= prevLeaf.keys[0] && index < prevLeaf.vals[prevLeaf.vals.length - 1].end) {
+      const last = prevLeaf.keys.length - 1;
+      const pos2 = index >= prevLeaf.keys[last] ? last : searchLeaf(prevLeaf.keys, prevLeaf.keys.length, index);
+      this.lastLeaf = prevLeaf;
+      this.lastIdx = pos2;
+      return prevLeaf.vals[pos2];
+    }
+    let node = this.root;
+    while (!node.isLeaf) {
+      const keys = node.keys;
+      let lo = 0;
+      let hi = keys.length;
+      while (lo < hi) {
+        const mid = lo + hi >> 1;
+        if (keys[mid] <= index)
+          lo = mid + 1;
+        else
+          hi = mid;
+      }
+      node = node.children[lo];
+    }
+    leaf = node;
+    const pos = searchLeaf(leaf.keys, leaf.keys.length, index);
+    this.lastLeaf = leaf;
+    this.lastIdx = pos;
+    return leaf.vals[pos];
+  }
+  getByStart(index) {
+    if (this.originalLength === 0)
+      return index === 0 ? this.lastLeaf.vals[0] : void 0;
+    const chunk = this.findContaining(index);
+    return chunk !== void 0 && chunk.start === index ? chunk : void 0;
+  }
+  getByEnd(index) {
+    if (this.originalLength === 0)
+      return index === 0 ? this.lastLeaf.vals[0] : void 0;
+    if (index <= 0 || index > this.originalLength)
+      return void 0;
+    const chunk = this.findContaining(index - 1);
+    return chunk.end === index ? chunk : void 0;
+  }
+  /**
+  * Inserts `newChunk` immediately after `chunk` following `chunk.split(newChunk.start)`.
+  */
+  insertAfterSplit(chunk, newChunk) {
+    const leaf = this.lastLeaf;
+    const vals = leaf.vals;
+    const len = vals.length;
+    const idx = this.lastIdx;
+    if (vals[idx] === chunk && len < 64) {
+      const pos = idx + 1;
+      if (pos === len) {
+        leaf.keys.push(newChunk.start);
+        vals.push(newChunk);
+      } else {
+        insertAt(leaf.keys, pos, newChunk.start);
+        insertAt(vals, pos, newChunk);
+      }
+      this.size += 1;
+      this.lastIdx = pos;
+      return;
+    }
+    this.insert(newChunk);
+  }
+  insert(chunk) {
+    const split = this.insertRec(this.root, chunk.start, chunk);
+    if (split !== null)
+      this.root = new BNode([split.sep], [this.root, split.right]);
+    this.size += 1;
+  }
+  insertRec(node, key, val) {
+    if (node.isLeaf) {
+      const keys2 = node.keys;
+      const vals = node.vals;
+      const len = keys2.length;
+      let lo2 = 0;
+      let hi2 = len;
+      while (lo2 < hi2) {
+        const mid = lo2 + hi2 >> 1;
+        if (keys2[mid] < key)
+          lo2 = mid + 1;
+        else
+          hi2 = mid;
+      }
+      if (lo2 === len) {
+        keys2.push(key);
+        vals.push(val);
+      } else {
+        insertAt(keys2, lo2, key);
+        insertAt(vals, lo2, val);
+      }
+      if (keys2.length <= 64) {
+        this.lastLeaf = node;
+        this.lastIdx = lo2;
+        return null;
+      }
+      const right2 = new BLeaf(keys2.slice(HALF_LEAF), vals.slice(HALF_LEAF));
+      keys2.length = HALF_LEAF;
+      vals.length = HALF_LEAF;
+      right2.next = node.next;
+      if (right2.next !== null)
+        right2.next.prev = right2;
+      right2.prev = node;
+      node.next = right2;
+      if (lo2 >= HALF_LEAF) {
+        this.lastLeaf = right2;
+        this.lastIdx = lo2 - HALF_LEAF;
+      } else {
+        this.lastLeaf = node;
+        this.lastIdx = lo2;
+      }
+      return {
+        sep: right2.keys[0],
+        right: right2
+      };
+    }
+    const keys = node.keys;
+    let lo = 0;
+    let hi = keys.length;
+    while (lo < hi) {
+      const mid = lo + hi >> 1;
+      if (keys[mid] <= key)
+        lo = mid + 1;
+      else
+        hi = mid;
+    }
+    const split = this.insertRec(node.children[lo], key, val);
+    if (split === null)
+      return null;
+    if (lo === keys.length) {
+      keys.push(split.sep);
+      node.children.push(split.right);
+    } else {
+      insertAt(keys, lo, split.sep);
+      insertAt(node.children, lo + 1, split.right);
+    }
+    if (keys.length <= 64)
+      return null;
+    const promote = keys[HALF_NODE];
+    const right = new BNode(keys.slice(33), node.children.slice(33));
+    keys.length = HALF_NODE;
+    node.children.length = 33;
+    return {
+      sep: promote,
+      right
+    };
+  }
+};
+var LINE_TERMINATOR = /\r\n?|[\n\u2028\u2029]/g;
+function getLineOffsets(source) {
   const lineOffsets = [0];
-  for (let i = source.indexOf("\n"); i !== -1; i = source.indexOf("\n", i + 1))
-    lineOffsets.push(i + 1);
+  if (!source.includes("\r") && !source.includes("\u2028") && !source.includes("\u2029")) {
+    let index = source.indexOf("\n");
+    while (index !== -1) {
+      index += 1;
+      lineOffsets.push(index);
+      index = source.indexOf("\n", index);
+    }
+    return lineOffsets;
+  }
+  LINE_TERMINATOR.lastIndex = 0;
+  while (LINE_TERMINATOR.test(source))
+    lineOffsets.push(LINE_TERMINATOR.lastIndex);
+  return lineOffsets;
+}
+function getLocator(lineOffsets) {
   return function locate(index) {
     let i = 0;
     let j = lineOffsets.length;
@@ -8320,7 +8634,7 @@ function getRelativePath(from, to) {
   const fromParts = from.split(/[/\\]/);
   const toParts = to.split(/[/\\]/);
   fromParts.pop();
-  while (fromParts[0] === toParts[0]) {
+  while (toParts.length > 1 && fromParts[0] === toParts[0]) {
     fromParts.shift();
     toParts.shift();
   }
@@ -8332,121 +8646,74 @@ function getRelativePath(from, to) {
   return fromParts.concat(toParts).join("/");
 }
 function guessIndent(code) {
-  const lines = code.split("\n");
-  const tabbed = lines.filter((line) => /^\t+/.test(line));
-  const spaced = lines.filter((line) => /^ {2,}/.test(line));
-  if (tabbed.length === 0 && spaced.length === 0)
+  let tabbed = 0;
+  let spaced = 0;
+  let min = Infinity;
+  const terminatorRx = /[\u2028\u2029]|\r(?!\n)/.test(code) ? /[\n\r\u2028\u2029]/g : null;
+  let start = 0;
+  while (true) {
+    const char = code.charCodeAt(start);
+    if (char === 9)
+      tabbed++;
+    else if (char === 32 && code.charCodeAt(start + 1) === 32) {
+      spaced++;
+      let end = start + 2;
+      while (code.charCodeAt(end) === 32)
+        end++;
+      if (end - start < min)
+        min = end - start;
+    }
+    let next;
+    if (terminatorRx) {
+      terminatorRx.lastIndex = start;
+      next = terminatorRx.exec(code)?.index ?? -1;
+    } else
+      next = code.indexOf("\n", start);
+    if (next === -1)
+      break;
+    start = next + 1;
+  }
+  if (tabbed === 0 && spaced === 0)
     return null;
-  if (tabbed.length >= spaced.length)
+  if (tabbed >= spaced)
     return "	";
-  const min = spaced.reduce((previous, current) => {
-    const numSpaces = /^ +/.exec(current)[0].length;
-    return Math.min(numSpaces, previous);
-  }, Infinity);
   return " ".repeat(min);
 }
 var toString = Object.prototype.toString;
 function isObject(thing) {
   return toString.call(thing) === "[object Object]";
 }
-var BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-var intToChar = (() => {
-  const chars = new Uint8Array(64);
-  for (let i = 0; i < 64; i++)
-    chars[i] = BASE64_CHARS.charCodeAt(i);
-  return chars;
+var LF = 10;
+var CR = 13;
+var WORD_CHAR_TABLE = (() => {
+  const table = new Uint8Array(128);
+  for (let c = 48; c <= 57; c++)
+    table[c] = 1;
+  for (let c = 65; c <= 90; c++)
+    table[c] = 1;
+  for (let c = 97; c <= 122; c++)
+    table[c] = 1;
+  table[95] = 1;
+  return table;
 })();
-var COMMA = 44;
-var SEMICOLON = 59;
-var BUFFER_SIZE = 16384;
-var FLUSH_THRESHOLD = 16348;
-var scratch = new Uint8Array(BUFFER_SIZE);
-function writeVlq(pos, num) {
-  num = num < 0 ? -num << 1 | 1 : num << 1;
-  do {
-    let clamped = num & 31;
-    num >>>= 5;
-    if (num > 0)
-      clamped |= 32;
-    scratch[pos++] = intToChar[clamped];
-  } while (num > 0);
-  return pos;
+function locateInto(lineOffsets, index, out) {
+  let i = 0;
+  let j = lineOffsets.length;
+  while (i < j) {
+    const m = i + j >> 1;
+    if (index < lineOffsets[m])
+      j = m;
+    else
+      i = m + 1;
+  }
+  const line = i - 1;
+  out.line = line;
+  out.column = index - lineOffsets[line];
+  return out;
 }
-var decoder = new TextDecoder();
-var MappingsEncoder = class {
-  constructor() {
-    this.out = "";
-    this.pos = 0;
-    this.lines = [];
-    this.buffered = 0;
-    this.needsComma = false;
-    this.prevGenColumn = 0;
-    this.prevSourceIndex = 0;
-    this.prevSourceLine = 0;
-    this.prevSourceColumn = 0;
-    this.prevNameIndex = 0;
-  }
-  endLine(segments) {
-    this.lines.push(segments);
-    this.buffered += segments.length + 1;
-    if (this.buffered >= 4096)
-      this.drain(null);
-  }
-  segments(segments) {
-    this.drain(segments);
-  }
-  finish(segments) {
-    this.drain(segments);
-    this.flush();
-    return this.out;
-  }
-  drain(trailing) {
-    const lines = this.lines;
-    const lineCount = lines.length;
-    for (let l = 0; l <= lineCount; l++) {
-      const line = l < lineCount ? lines[l] : trailing;
-      if (line === null)
-        break;
-      for (let i = 0; i < line.length; i++) {
-        if (this.pos > FLUSH_THRESHOLD)
-          this.flush();
-        const segment = line[i];
-        if (this.needsComma)
-          scratch[this.pos++] = COMMA;
-        this.needsComma = true;
-        this.pos = writeVlq(this.pos, segment[0] - this.prevGenColumn);
-        this.prevGenColumn = segment[0];
-        this.pos = writeVlq(this.pos, segment[1] - this.prevSourceIndex);
-        this.prevSourceIndex = segment[1];
-        this.pos = writeVlq(this.pos, segment[2] - this.prevSourceLine);
-        this.prevSourceLine = segment[2];
-        this.pos = writeVlq(this.pos, segment[3] - this.prevSourceColumn);
-        this.prevSourceColumn = segment[3];
-        if (segment.length === 5) {
-          this.pos = writeVlq(this.pos, segment[4] - this.prevNameIndex);
-          this.prevNameIndex = segment[4];
-        }
-      }
-      if (l < lineCount) {
-        if (this.pos > FLUSH_THRESHOLD)
-          this.flush();
-        scratch[this.pos++] = SEMICOLON;
-        this.needsComma = false;
-        this.prevGenColumn = 0;
-      }
-    }
-    lines.length = 0;
-    this.buffered = 0;
-    this.flush();
-  }
-  flush() {
-    this.out += decoder.decode(scratch.subarray(0, this.pos));
-    this.pos = 0;
-  }
-};
-var NEWLINE_CHAR$1 = 10;
-function isWordCode(code) {
-  return code >= 97 && code <= 122 || code >= 65 && code <= 90 || code >= 48 && code <= 57 || code === 95;
+function lineContentEnd(original, nextLineStart, end) {
+  const lineEnd = nextLineStart - (original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1);
+  return lineEnd < end ? lineEnd : end;
 }
 var Mappings = class {
   constructor(hires, encoder = null) {
@@ -8458,204 +8725,486 @@ var Mappings = class {
     this.rawRangeMappingsIndices = [];
     this.rawRangeMappings = hires === "experimental-range" ? [this.rawRangeMappingsIndices] : void 0;
     this.encoder = encoder;
+    this.lineSegmentCount = 0;
+    this.lastUnmappedCount = 0;
+    this.afterCR = false;
+  }
+  /** Whether `code` is the LF of a CRLF whose generated line already ended. */
+  completesCRLF(code) {
+    return this.afterCR && code === LF;
+  }
+  emitSegment(genColumn, sourceIndex, sourceLine, sourceColumn, nameIndex) {
+    const encoder = this.encoder;
+    if (encoder !== null)
+      encoder.writeSegment(genColumn, sourceIndex, sourceLine, sourceColumn, nameIndex);
+    else if (sourceIndex === -1)
+      this.rawSegments.push([genColumn]);
+    else if (nameIndex >= 0)
+      this.rawSegments.push([
+        genColumn,
+        sourceIndex,
+        sourceLine,
+        sourceColumn,
+        nameIndex
+      ]);
+    else
+      this.rawSegments.push([
+        genColumn,
+        sourceIndex,
+        sourceLine,
+        sourceColumn
+      ]);
+    this.lineSegmentCount += 1;
   }
   nextLine() {
     if (this.encoder === null) {
       this.generatedCodeLine += 1;
       this.raw[this.generatedCodeLine] = this.rawSegments = [];
     } else {
-      this.encoder.endLine(this.rawSegments);
-      this.rawSegments = [];
+      this.encoder.writeEndLine();
       this.generatedCodeLine += 1;
     }
     this.generatedCodeColumn = 0;
+    this.lineSegmentCount = 0;
+    this.lastUnmappedCount = 0;
     if (this.rawRangeMappings)
       this.rawRangeMappings[this.generatedCodeLine] = this.rawRangeMappingsIndices = [];
   }
   /**
   * Emits the mappings for one MagicString: its intro, every chunk (with the
   * chunk's own intro/outro) and its outro. `sourceIndex === -1` means the
-  * string has no source of its own, so its content only advances the
-  * generated position without mapping anything.
+  * string has no source of its own, so stop any preceding mapping before
+  * advancing through its content.
   */
   addMagicString(magicString, sourceIndex, nameIndex) {
     const { original } = magicString;
-    const locate = getLocator(original);
+    const lineOffsets = magicString._getLineOffsets();
+    const loc = {
+      line: 0,
+      column: 0
+    };
     if (magicString.intro)
-      this.advance(magicString.intro);
-    magicString.firstChunk.eachNext((chunk) => {
+      this.advance(magicString.intro, sourceIndex === -1);
+    for (let chunk = magicString._ensureChunks(); chunk; chunk = chunk.next) {
       if (chunk.intro.length)
-        this.advance(chunk.intro);
+        this.advance(chunk.intro, sourceIndex === -1);
       if (sourceIndex === -1)
-        this.advance(chunk.content);
+        this.advance(chunk.content, true);
       else if (chunk.edited) {
         const name = chunk.storeName ? nameIndex.get(original.slice(chunk.start, chunk.replacesUntil)) : void 0;
-        this.addEdit(sourceIndex, chunk.content, locate(chunk.start), name ?? -1);
+        this.addEdit(sourceIndex, chunk.content, locateInto(lineOffsets, chunk.start, loc), name ?? -1);
       } else
-        this.addUneditedChunk(sourceIndex, chunk, original, locate(chunk.start), magicString.sourcemapLocations);
+        this.addUneditedChunk(sourceIndex, chunk, original, lineOffsets, locateInto(lineOffsets, chunk.start, loc), magicString.sourcemapLocations);
       if (chunk.outro.length)
-        this.advance(chunk.outro);
-    });
+        this.advance(chunk.outro, sourceIndex === -1);
+    }
     if (magicString.outro)
-      this.advance(magicString.outro);
+      this.advance(magicString.outro, sourceIndex === -1);
   }
   addEdit(sourceIndex, content, loc, nameIndex) {
-    if (content.length) {
-      const contentLengthMinusOne = content.length - 1;
-      let contentLineEnd = content.indexOf("\n", 0);
-      let previousContentLineEnd = -1;
-      while (contentLineEnd >= 0 && contentLengthMinusOne > contentLineEnd) {
-        const segment2 = [
-          this.generatedCodeColumn,
-          sourceIndex,
-          loc.line,
-          loc.column
-        ];
-        if (nameIndex >= 0)
-          segment2.push(nameIndex);
-        this.rawSegments.push(segment2);
-        this.nextLine();
-        previousContentLineEnd = contentLineEnd;
-        contentLineEnd = content.indexOf("\n", contentLineEnd + 1);
-      }
-      const segment = [
-        this.generatedCodeColumn,
-        sourceIndex,
-        loc.line,
-        loc.column
-      ];
-      if (nameIndex >= 0)
-        segment.push(nameIndex);
-      this.rawSegments.push(segment);
-      this.advance(content.slice(previousContentLineEnd + 1));
+    if (!content.length)
+      return;
+    let lineStart = this.completesCRLF(content.charCodeAt(0)) ? 1 : 0;
+    LINE_TERMINATOR.lastIndex = lineStart;
+    while (lineStart < content.length) {
+      this.emitSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, nameIndex);
+      if (!LINE_TERMINATOR.test(content))
+        break;
+      this.nextLine();
+      lineStart = LINE_TERMINATOR.lastIndex;
     }
+    this.generatedCodeColumn += content.length - lineStart;
+    this.afterCR = content.charCodeAt(content.length - 1) === CR;
   }
-  addUneditedChunk(sourceIndex, chunk, original, loc, sourcemapLocations) {
+  addUneditedChunk(sourceIndex, chunk, original, lineOffsets, loc, sourcemapLocations) {
     const end = chunk.end;
     let i = chunk.start;
-    if (this.hires) {
-      const boundary = this.hires === "boundary";
-      const experimentalRange = this.hires === "experimental-range";
-      const encoder = experimentalRange ? null : this.encoder;
-      let charInHiresBoundary = false;
+    if (i < end && this.completesCRLF(original.charCodeAt(i))) {
+      loc.line += 1;
+      loc.column = 0;
+      i += 1;
+    }
+    const encoder = this.encoder;
+    const lineCount = lineOffsets.length;
+    if (!this.hires) {
+      const bits = sourcemapLocations ? sourcemapLocations.bits : null;
+      const bitsLength = bits ? bits.length : 0;
       while (i < end) {
-        if (encoder !== null && this.rawSegments.length >= 4096) {
-          encoder.segments(this.rawSegments);
-          this.rawSegments.length = 0;
-        }
-        if (experimentalRange && i + 1 >= end)
-          this.rawSegments.push([
-            this.generatedCodeColumn,
-            sourceIndex,
-            loc.line,
-            loc.column
-          ]);
-        const code = original.charCodeAt(i);
-        if (code === NEWLINE_CHAR$1) {
-          loc.line += 1;
-          loc.column = 0;
-          this.nextLine();
-          charInHiresBoundary = false;
-        } else {
-          if (boundary) {
-            if (isWordCode(code)) {
-              if (!charInHiresBoundary) {
-                this.rawSegments.push([
-                  this.generatedCodeColumn,
-                  sourceIndex,
-                  loc.line,
-                  loc.column
-                ]);
-                charInHiresBoundary = true;
-              }
-            } else {
-              this.rawSegments.push([
-                this.generatedCodeColumn,
-                sourceIndex,
-                loc.line,
-                loc.column
-              ]);
-              charInHiresBoundary = false;
-            }
-          } else if (experimentalRange) {
-            if (i === chunk.start) {
-              this.rawRangeMappingsIndices.push(this.rawSegments.length);
-              this.rawSegments.push([
-                this.generatedCodeColumn,
-                sourceIndex,
-                loc.line,
-                loc.column
-              ]);
-            }
-          } else
-            this.rawSegments.push([
-              this.generatedCodeColumn,
-              sourceIndex,
-              loc.line,
-              loc.column
-            ]);
-          loc.column += 1;
-          this.generatedCodeColumn += 1;
-        }
-        i += 1;
-      }
-    } else {
-      const bits = sourcemapLocations.bits;
-      while (i < end) {
-        let newline = original.indexOf("\n", i);
-        if (newline === -1 || newline > end)
-          newline = end;
+        const hasNextLine = loc.line + 1 < lineCount;
+        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end;
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end;
         if (newline > i) {
-          this.rawSegments.push([
-            this.generatedCodeColumn,
-            sourceIndex,
-            loc.line,
-            loc.column
-          ]);
-          for (let w = i + 1 >> 5, last = newline - 1 >> 5; w <= last; w++) {
-            let word = bits[w];
-            if (!word)
-              continue;
-            const base = w << 5;
-            while (word) {
-              const lowest = word & -word;
-              const index = base + 31 - Math.clz32(lowest);
-              if (index > i && index < newline) {
-                const offset = index - i;
-                this.rawSegments.push([
-                  this.generatedCodeColumn + offset,
-                  sourceIndex,
-                  loc.line,
-                  loc.column + offset
-                ]);
+          this.emitSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1);
+          if (bits !== null && bitsLength > 0) {
+            const last = Math.min(newline - 1 >> 5, bitsLength - 1);
+            for (let w = i + 1 >> 5; w <= last; w++) {
+              let word = bits[w];
+              if (!word)
+                continue;
+              const base = w << 5;
+              while (word) {
+                const lowest = word & -word;
+                const index = base + 31 - Math.clz32(lowest);
+                if (index > i && index < newline) {
+                  const offset = index - i;
+                  this.emitSegment(this.generatedCodeColumn + offset, sourceIndex, loc.line, loc.column + offset, -1);
+                }
+                word ^= lowest;
               }
-              word ^= lowest;
             }
           }
-          loc.column += newline - i;
-          this.generatedCodeColumn += newline - i;
+          const len = newline - i;
+          loc.column += len;
+          this.generatedCodeColumn += len;
         }
         if (newline === end)
           break;
         loc.line += 1;
         loc.column = 0;
         this.nextLine();
-        i = newline + 1;
+        i = nextLineStart;
+      }
+    } else if (this.hires === true)
+      while (i < end) {
+        const hasNextLine = loc.line + 1 < lineCount;
+        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end;
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end;
+        if (newline > i) {
+          const len = newline - i;
+          if (encoder !== null) {
+            encoder.writeSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1);
+            if (len > 1)
+              encoder.writeHiresRun(len - 1);
+          } else {
+            const rawSegments = this.rawSegments;
+            const genCol = this.generatedCodeColumn;
+            const srcLine = loc.line;
+            const srcCol = loc.column;
+            for (let k = 0; k < len; k++)
+              rawSegments.push([
+                genCol + k,
+                sourceIndex,
+                srcLine,
+                srcCol + k
+              ]);
+          }
+          this.lineSegmentCount += len;
+          loc.column += len;
+          this.generatedCodeColumn += len;
+        }
+        if (newline === end)
+          break;
+        loc.line += 1;
+        loc.column = 0;
+        this.nextLine();
+        i = nextLineStart;
+      }
+    else if (this.hires === "boundary")
+      while (i < end) {
+        const hasNextLine = loc.line + 1 < lineCount;
+        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end;
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end;
+        let charInHiresBoundary = false;
+        let genCol = this.generatedCodeColumn;
+        let srcCol = loc.column;
+        const srcLine = loc.line;
+        if (encoder !== null)
+          for (let p = i; p < newline; p++) {
+            const code = original.charCodeAt(p);
+            if (code < 128 && WORD_CHAR_TABLE[code] === 1) {
+              if (!charInHiresBoundary) {
+                encoder.writeSegment(genCol, sourceIndex, srcLine, srcCol, -1);
+                this.lineSegmentCount += 1;
+                charInHiresBoundary = true;
+              }
+            } else {
+              encoder.writeSegment(genCol, sourceIndex, srcLine, srcCol, -1);
+              this.lineSegmentCount += 1;
+              charInHiresBoundary = false;
+            }
+            srcCol += 1;
+            genCol += 1;
+          }
+        else {
+          const rawSegments = this.rawSegments;
+          for (let p = i; p < newline; p++) {
+            const code = original.charCodeAt(p);
+            if (code < 128 && WORD_CHAR_TABLE[code] === 1) {
+              if (!charInHiresBoundary) {
+                rawSegments.push([
+                  genCol,
+                  sourceIndex,
+                  srcLine,
+                  srcCol
+                ]);
+                this.lineSegmentCount += 1;
+                charInHiresBoundary = true;
+              }
+            } else {
+              rawSegments.push([
+                genCol,
+                sourceIndex,
+                srcLine,
+                srcCol
+              ]);
+              this.lineSegmentCount += 1;
+              charInHiresBoundary = false;
+            }
+            srcCol += 1;
+            genCol += 1;
+          }
+        }
+        loc.column = srcCol;
+        this.generatedCodeColumn = genCol;
+        if (newline === end)
+          break;
+        loc.line += 1;
+        loc.column = 0;
+        this.nextLine();
+        i = nextLineStart;
+      }
+    else {
+      let rangeStarted = false;
+      while (i < end) {
+        const hasNextLine = loc.line + 1 < lineCount;
+        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end;
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end;
+        if (newline > i) {
+          if (!rangeStarted && i + 1 < end) {
+            this.rawRangeMappingsIndices.push(this.lineSegmentCount);
+            this.emitSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1);
+            rangeStarted = true;
+          }
+          const len = newline - i;
+          if (newline === end) {
+            const lastOffset = len - 1;
+            this.emitSegment(this.generatedCodeColumn + lastOffset, sourceIndex, loc.line, loc.column + lastOffset, -1);
+            loc.column += len;
+            this.generatedCodeColumn += len;
+            break;
+          }
+          loc.column += len;
+          this.generatedCodeColumn += len;
+        }
+        if (nextLineStart >= end)
+          this.emitSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1);
+        loc.line += 1;
+        loc.column = 0;
+        this.nextLine();
+        i = nextLineStart;
       }
     }
+    if (end > chunk.start)
+      this.afterCR = original.charCodeAt(end - 1) === CR;
   }
-  advance(str) {
+  advance(str, unmapped = false) {
     if (!str)
       return;
-    const lastNewline = str.lastIndexOf("\n");
-    for (let i = str.indexOf("\n"); i !== -1; i = str.indexOf("\n", i + 1))
+    if (unmapped && this.lineSegmentCount > this.lastUnmappedCount && !/^[\r\n\u2028\u2029]/.test(str)) {
+      this.emitSegment(this.generatedCodeColumn, -1, 0, 0, -1);
+      this.lastUnmappedCount = this.lineSegmentCount;
+    }
+    let lineStart = this.completesCRLF(str.charCodeAt(0)) ? 1 : 0;
+    LINE_TERMINATOR.lastIndex = lineStart;
+    while (LINE_TERMINATOR.test(str)) {
       this.nextLine();
-    this.generatedCodeColumn += str.length - lastNewline - 1;
+      lineStart = LINE_TERMINATOR.lastIndex;
+    }
+    this.generatedCodeColumn += str.length - lineStart;
+    this.afterCR = str.charCodeAt(str.length - 1) === CR;
   }
 };
+var BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+var intToChar = (() => {
+  const chars = new Uint8Array(64);
+  for (let i = 0; i < 64; i++)
+    chars[i] = BASE64_CHARS.charCodeAt(i);
+  return chars;
+})();
+var SMALL_VLQ_MIN = -15;
+var SMALL_VLQ_MAX = 15;
+var smallVlq = (() => {
+  const table = new Uint8Array(31);
+  for (let d = SMALL_VLQ_MIN; d <= SMALL_VLQ_MAX; d++) {
+    const num = d < 0 ? -d << 1 | 1 : d << 1;
+    table[d - SMALL_VLQ_MIN] = intToChar[num];
+  }
+  return table;
+})();
+var COMMA = 44;
+var SEMICOLON = 59;
+var CHAR_A = 65;
+var BUFFER_SIZE = 16384;
+var FLUSH_THRESHOLD = 16348;
+var CAAC_RUN_MAX = 1638;
+var caacRun = (() => {
+  const buf = new Uint8Array(CAAC_RUN_MAX * 5);
+  for (let i = 0; i < buf.length; i += 5) {
+    buf[i] = COMMA;
+    buf[i + 1] = 67;
+    buf[i + 2] = CHAR_A;
+    buf[i + 3] = CHAR_A;
+    buf[i + 4] = 67;
+  }
+  return buf;
+})();
+var freeBuffer = new Uint8Array(BUFFER_SIZE);
+function writeVlq(buf, pos, num) {
+  if (num >= SMALL_VLQ_MIN && num <= SMALL_VLQ_MAX) {
+    buf[pos] = smallVlq[num - SMALL_VLQ_MIN];
+    return pos + 1;
+  }
+  num = num < 0 ? -num << 1 | 1 : num << 1;
+  do {
+    let clamped = num & 31;
+    num >>>= 5;
+    if (num > 0)
+      clamped |= 32;
+    buf[pos++] = intToChar[clamped];
+  } while (num > 0);
+  return pos;
+}
+var decoder = new TextDecoder();
+var MappingsEncoder = class {
+  constructor() {
+    if (freeBuffer !== null) {
+      this.buf = freeBuffer;
+      freeBuffer = null;
+    } else
+      this.buf = new Uint8Array(BUFFER_SIZE);
+    this.out = "";
+    this.pos = 0;
+    this.lines = [];
+    this.buffered = 0;
+    this.needsComma = false;
+    this.prevGenColumn = 0;
+    this.prevSourceIndex = 0;
+    this.prevSourceLine = 0;
+    this.prevSourceColumn = 0;
+    this.prevNameIndex = 0;
+  }
+  writeSegment(genColumn, sourceIndex, sourceLine, sourceColumn, nameIndex) {
+    let pos = this.pos;
+    if (pos > FLUSH_THRESHOLD) {
+      this.flush();
+      pos = 0;
+    }
+    const buf = this.buf;
+    if (this.needsComma)
+      buf[pos++] = COMMA;
+    this.needsComma = true;
+    pos = writeVlq(buf, pos, genColumn - this.prevGenColumn);
+    this.prevGenColumn = genColumn;
+    if (sourceIndex === -1) {
+      this.pos = pos;
+      return;
+    }
+    if (sourceIndex === this.prevSourceIndex)
+      buf[pos++] = CHAR_A;
+    else {
+      pos = writeVlq(buf, pos, sourceIndex - this.prevSourceIndex);
+      this.prevSourceIndex = sourceIndex;
+    }
+    if (sourceLine === this.prevSourceLine)
+      buf[pos++] = CHAR_A;
+    else {
+      pos = writeVlq(buf, pos, sourceLine - this.prevSourceLine);
+      this.prevSourceLine = sourceLine;
+    }
+    pos = writeVlq(buf, pos, sourceColumn - this.prevSourceColumn);
+    this.prevSourceColumn = sourceColumn;
+    if (nameIndex >= 0) {
+      pos = writeVlq(buf, pos, nameIndex - this.prevNameIndex);
+      this.prevNameIndex = nameIndex;
+    }
+    this.pos = pos;
+  }
+  /**
+  * Emits `count` consecutive `,CAAC` segments for adjacent characters on the
+  * same line of an unedited chunk in `hires: true` mode.
+  */
+  writeHiresRun(count) {
+    this.prevGenColumn += count;
+    this.prevSourceColumn += count;
+    const buf = this.buf;
+    let remaining = count;
+    while (remaining > 0) {
+      const space = Math.trunc((BUFFER_SIZE - this.pos) / 5);
+      if (space === 0) {
+        this.flush();
+        continue;
+      }
+      let batch = remaining < space ? remaining : space;
+      if (batch > CAAC_RUN_MAX)
+        batch = CAAC_RUN_MAX;
+      const bytes = batch * 5;
+      buf.set(caacRun.subarray(0, bytes), this.pos);
+      this.pos += bytes;
+      remaining -= batch;
+    }
+  }
+  writeEndLine() {
+    if (this.pos > FLUSH_THRESHOLD)
+      this.flush();
+    this.buf[this.pos++] = SEMICOLON;
+    this.needsComma = false;
+    this.prevGenColumn = 0;
+  }
+  endLine(segments) {
+    this.lines.push(segments);
+    this.buffered += segments.length + 1;
+    if (this.buffered >= 4096)
+      this.drain(null);
+  }
+  segments(segments) {
+    this.drain(segments);
+  }
+  finish(segments) {
+    if (this.lines.length > 0 || segments !== void 0 && segments.length > 0)
+      this.drain(segments ?? null);
+    this.flush();
+    if (freeBuffer === null)
+      freeBuffer = this.buf;
+    return this.out;
+  }
+  drain(trailing) {
+    const lines = this.lines;
+    const lineCount = lines.length;
+    for (let l = 0; l <= lineCount; l++) {
+      const line = l < lineCount ? lines[l] : trailing;
+      if (line === null)
+        break;
+      for (let i = 0; i < line.length; i++) {
+        const segment = line[i];
+        if (segment.length === 1) {
+          this.writeSegment(segment[0], -1, 0, 0, -1);
+          continue;
+        }
+        this.writeSegment(segment[0], segment[1], segment[2], segment[3], segment.length === 5 ? segment[4] : -1);
+      }
+      if (l < lineCount)
+        this.writeEndLine();
+    }
+    lines.length = 0;
+    this.buffered = 0;
+    this.flush();
+  }
+  flush() {
+    if (this.pos > 0) {
+      this.out += decoder.decode(this.buf.subarray(0, this.pos));
+      this.pos = 0;
+    }
+  }
+};
+function cloneExclusionRanges(ranges) {
+  return ranges?.map((range) => typeof range === "number" ? range : [...range]);
+}
 var n = "\n";
 var NEWLINE_CHAR = "\n".charCodeAt(0);
 var CR_CHAR = "\r".charCodeAt(0);
+var LS_CHAR = "\u2028".charCodeAt(0);
+var PS_CHAR = "\u2029".charCodeAt(0);
+var EMPTY_NAME_INDEX$1 = /* @__PURE__ */ new Map();
 var warned = {
   insertLeft: false,
   insertRight: false,
@@ -8710,84 +9259,64 @@ function expandReplacement(replacement, matched, position, str, captures, namedC
   }
   return result;
 }
+var INDENT_PATTERN = /^[^\n\r\u2028\u2029]/gm;
+var LINE_BREAK = /[\n\r\u2028\u2029]/;
+function advanceRegexIndex(str, index, unicode) {
+  if (!unicode || index + 1 >= str.length)
+    return index + 1;
+  const first = str.charCodeAt(index);
+  if (first < 55296 || first > 56319)
+    return index + 1;
+  const second = str.charCodeAt(index + 1);
+  return second >= 56320 && second <= 57343 ? index + 2 : index + 1;
+}
 var MagicString = class MagicString2 {
   /**
   * Wraps `string` for editing; every index passed to the editing methods refers to this original string.
   */
-  constructor(string, options = {}) {
-    const chunk = new Chunk(0, string.length, string);
-    Object.defineProperties(this, {
-      original: {
-        writable: true,
-        value: string
-      },
-      outro: {
-        writable: true,
-        value: ""
-      },
-      intro: {
-        writable: true,
-        value: ""
-      },
-      firstChunk: {
-        writable: true,
-        value: chunk
-      },
-      lastChunk: {
-        writable: true,
-        value: chunk
-      },
-      lastSearchedChunk: {
-        writable: true,
-        value: chunk
-      },
-      byStart: {
-        writable: true,
-        value: /* @__PURE__ */ new Map([[0, chunk]])
-      },
-      byEnd: {
-        writable: true,
-        value: /* @__PURE__ */ new Map([[string.length, chunk]])
-      },
-      filename: {
-        writable: true,
-        value: options.filename
-      },
-      indentExclusionRanges: {
-        writable: true,
-        value: options.indentExclusionRanges
-      },
-      sourcemapLocations: {
-        writable: true,
-        value: new BitSet()
-      },
-      storedNames: {
-        writable: true,
-        value: /* @__PURE__ */ new Set()
-      },
-      indentStr: {
-        writable: true,
-        value: void 0
-      },
-      ignoreList: {
-        writable: true,
-        value: options.ignoreList
-      },
-      offset: {
-        writable: true,
-        value: options.offset || 0
-      },
-      hasMovedChunks: {
-        writable: true,
-        value: false
-      }
-    });
+  constructor(string, options) {
+    this.original = string;
+    this.outro = "";
+    this.intro = "";
+    this.firstChunk = null;
+    this.lastChunk = null;
+    this.chunkIndex = null;
+    this.sourcemapLocations = null;
+    this.storedNames = null;
+    this.indentStr = void 0;
+    this.hasMovedChunks = false;
+    this._lineOffsets = null;
+    this._hasEdited = false;
+    if (options) {
+      this.filename = options.filename;
+      this.indentExclusionRanges = options.indentExclusionRanges;
+      this.ignoreList = options.ignoreList;
+      this.offset = options.offset || 0;
+    } else {
+      this.filename = void 0;
+      this.indentExclusionRanges = void 0;
+      this.ignoreList = void 0;
+      this.offset = 0;
+    }
+  }
+  /** @internal */
+  _ensureChunks() {
+    let first = this.firstChunk;
+    if (first === null) {
+      first = new Chunk(0, this.original.length, "", this.original);
+      this.firstChunk = first;
+      this.lastChunk = first;
+      this.chunkIndex = new ChunkIndex(first);
+    }
+    return first;
   }
   /**
   * Adds the specified character index (with respect to the original string) to sourcemap mappings, if `hires` is false.
   */
   addSourcemapLocation(char) {
-    this.sourcemapLocations.add(char);
+    if (!Number.isInteger(char))
+      throw new MagicStringError(`index must be an integer, got ${char}`);
+    (this.sourcemapLocations ??= new BitSet()).add(char);
   }
   /**
   * Appends the specified content to the end of the string.
@@ -8810,7 +9339,7 @@ var MagicString = class MagicString2 {
     if (typeof content !== "string")
       throw new MagicStringError(`content must be a string, got ${typeof content}`);
     this._split(index);
-    const chunk = this.byEnd.get(index);
+    const chunk = this.chunkIndex.getByEnd(index);
     if (chunk)
       chunk.appendLeft(content);
     else
@@ -8829,7 +9358,7 @@ var MagicString = class MagicString2 {
     if (typeof content !== "string")
       throw new MagicStringError(`content must be a string, got ${typeof content}`);
     this._split(index);
-    const chunk = this.byStart.get(index);
+    const chunk = this.chunkIndex.getByStart(index);
     if (chunk)
       chunk.appendRight(content);
     else
@@ -8846,31 +9375,38 @@ var MagicString = class MagicString2 {
     const cloned = new MagicString2(this.original, {
       filename: this.filename,
       ignoreList: this.ignoreList,
+      indentExclusionRanges: cloneExclusionRanges(this.indentExclusionRanges),
       offset: this.offset
     });
-    let originalChunk = this.firstChunk;
-    let clonedChunk = cloned.firstChunk = cloned.lastSearchedChunk = originalChunk.clone();
-    while (originalChunk) {
-      cloned.byStart.set(clonedChunk.start, clonedChunk);
-      cloned.byEnd.set(clonedChunk.end, clonedChunk);
-      const nextOriginalChunk = originalChunk.next;
-      const nextClonedChunk = nextOriginalChunk && nextOriginalChunk.clone();
-      if (nextClonedChunk) {
+    if (this.firstChunk !== null) {
+      let originalChunk = this.firstChunk;
+      const clonedFirst = originalChunk.clone();
+      let clonedChunk = clonedFirst;
+      while (originalChunk.next) {
+        originalChunk = originalChunk.next;
+        const nextClonedChunk = originalChunk.clone();
         clonedChunk.next = nextClonedChunk;
         nextClonedChunk.previous = clonedChunk;
         clonedChunk = nextClonedChunk;
       }
-      originalChunk = nextOriginalChunk;
+      cloned.firstChunk = clonedFirst;
+      cloned.lastChunk = clonedChunk;
+      cloned.chunkIndex = ChunkIndex.fromChunks(clonedFirst, this.original.length, !this.hasMovedChunks);
     }
-    cloned.lastChunk = clonedChunk;
-    if (this.indentExclusionRanges)
-      cloned.indentExclusionRanges = this.indentExclusionRanges.slice();
-    cloned.sourcemapLocations = new BitSet(this.sourcemapLocations);
-    cloned.storedNames = new Set(this.storedNames);
+    if (this.sourcemapLocations !== null)
+      cloned.sourcemapLocations = new BitSet(this.sourcemapLocations);
+    if (this.storedNames !== null)
+      cloned.storedNames = new Set(this.storedNames);
     cloned.intro = this.intro;
     cloned.outro = this.outro;
     cloned.hasMovedChunks = this.hasMovedChunks;
+    cloned._lineOffsets = this._lineOffsets;
+    cloned._hasEdited = this._hasEdited;
     return cloned;
+  }
+  /** @internal */
+  _getLineOffsets() {
+    return this._lineOffsets ??= getLineOffsets(this.original);
   }
   /**
   * Generates a sourcemap object with raw mappings in array form, rather than encoded as a string.
@@ -8902,7 +9438,12 @@ var MagicString = class MagicString2 {
   }
   /** @internal */
   _generateMappings(mappings) {
-    const names = [...this.storedNames];
+    const storedNames = this.storedNames;
+    if (storedNames === null || storedNames.size === 0) {
+      mappings.addMagicString(this, 0, EMPTY_NAME_INDEX$1);
+      return [];
+    }
+    const names = [...storedNames];
     mappings.addMagicString(this, 0, new Map(names.map((name, i) => [name, i])));
     return names;
   }
@@ -8935,7 +9476,6 @@ var MagicString = class MagicString2 {
     return this.indentStr ?? "	";
   }
   indent(indentStr, options) {
-    const pattern = /^[^\r\n]/gm;
     if (isObject(indentStr)) {
       options = indentStr;
       indentStr = void 0;
@@ -8948,23 +9488,36 @@ var MagicString = class MagicString2 {
       return this;
     const resolvedIndentStr = indentStr;
     options = options || {};
-    const isExcluded = new BitSet();
-    if (options.exclude)
+    let isExcluded = null;
+    if (options.exclude) {
+      isExcluded = new BitSet();
       (typeof options.exclude[0] === "number" ? [options.exclude] : options.exclude).forEach((exclusion) => {
         for (let i = exclusion[0]; i < exclusion[1]; i += 1)
           isExcluded.add(i);
       });
+    }
     let shouldIndentNextCharacter = options.indentStart !== false;
-    const indentPiece = (str) => {
+    const indentPiece = (str, excluded = false) => {
       if (str === "")
         return str;
-      const indented = str.replace(pattern, (match, offset) => offset > 0 || shouldIndentNextCharacter ? `${resolvedIndentStr}${match}` : match);
-      shouldIndentNextCharacter = str[str.length - 1] === "\n";
+      if (excluded) {
+        shouldIndentNextCharacter = LINE_BREAK.test(str[str.length - 1]);
+        return str;
+      }
+      if (!LINE_BREAK.test(str)) {
+        const indented2 = shouldIndentNextCharacter ? resolvedIndentStr + str : str;
+        shouldIndentNextCharacter = false;
+        return indented2;
+      }
+      const indented = str.replace(INDENT_PATTERN, (match, offset) => offset > 0 || shouldIndentNextCharacter ? `${resolvedIndentStr}${match}` : match);
+      shouldIndentNextCharacter = LINE_BREAK.test(str[str.length - 1]);
       return indented;
     };
+    const original = this.original;
+    const terminatorRx = /[\u2028\u2029]|\r(?!\n)/.test(original) ? /[\n\r\u2028\u2029]/g : null;
     this.intro = indentPiece(this.intro);
     let charIndex = 0;
-    let chunk = this.firstChunk;
+    let chunk = this._ensureChunks();
     const indentAt = (index) => {
       shouldIndentNextCharacter = false;
       if (index === chunk.start)
@@ -8977,47 +9530,39 @@ var MagicString = class MagicString2 {
     };
     while (chunk) {
       const end = chunk.end;
-      if (!isExcluded.has(chunk.start))
-        chunk.intro = indentPiece(chunk.intro);
-      if (chunk.edited) {
-        if (!isExcluded.has(chunk.start))
-          chunk.content = indentPiece(chunk.content);
-        else if (chunk.content)
-          shouldIndentNextCharacter = chunk.content[chunk.content.length - 1] === "\n";
-      } else if (options.exclude) {
-        charIndex = chunk.start;
-        while (charIndex < end) {
-          if (!isExcluded.has(charIndex)) {
-            const char = this.original.charCodeAt(charIndex);
-            if (char === NEWLINE_CHAR)
-              shouldIndentNextCharacter = true;
-            else if (char !== CR_CHAR && shouldIndentNextCharacter)
-              indentAt(charIndex);
-          }
-          charIndex += 1;
-        }
-      } else {
+      const excludesStart = isExcluded?.has(chunk.start);
+      chunk.intro = indentPiece(chunk.intro, excludesStart);
+      if (chunk.edited)
+        chunk.content = indentPiece(chunk.content, excludesStart);
+      else {
         charIndex = chunk.start;
         while (charIndex < end) {
           if (!shouldIndentNextCharacter) {
-            const nextLine = this.original.indexOf(n, charIndex);
+            let nextLine;
+            if (terminatorRx) {
+              terminatorRx.lastIndex = charIndex;
+              nextLine = terminatorRx.exec(original)?.index ?? -1;
+            } else
+              nextLine = original.indexOf(n, charIndex);
             if (nextLine === -1 || nextLine >= end)
               break;
             shouldIndentNextCharacter = true;
             charIndex = nextLine + 1;
             continue;
           }
-          const char = this.original.charCodeAt(charIndex);
-          if (char === NEWLINE_CHAR || char === CR_CHAR) {
+          const char = original.charCodeAt(charIndex);
+          if (char === NEWLINE_CHAR || char === CR_CHAR || char === LS_CHAR || char === PS_CHAR) {
             charIndex += 1;
             continue;
           }
-          indentAt(charIndex);
+          if (isExcluded?.has(charIndex))
+            shouldIndentNextCharacter = false;
+          else
+            indentAt(charIndex);
           charIndex += 1;
         }
       }
-      if (!isExcluded.has(chunk.end - 1))
-        chunk.outro = indentPiece(chunk.outro);
+      chunk.outro = indentPiece(chunk.outro, isExcluded?.has(chunk.end - 1));
       charIndex = chunk.end;
       chunk = chunk.next;
     }
@@ -9068,10 +9613,9 @@ var MagicString = class MagicString2 {
     this._split(start);
     this._split(end);
     this._split(index);
-    const first = this.byStart.get(start);
-    const last = this.byEnd.get(end);
-    if (!first || !last)
-      throw new MagicStringError(`range ${start}\u2013${end} is out of bounds`);
+    const chunkIndex = this.chunkIndex;
+    const first = chunkIndex.getByStart(start);
+    const last = chunkIndex.getByEnd(end);
     if (this.hasMovedChunks) {
       let cursor = first;
       while (cursor !== last) {
@@ -9085,7 +9629,7 @@ var MagicString = class MagicString2 {
     let newLeft;
     let newRight;
     if (affinity === "left") {
-      newLeft = this.byEnd.get(index) ?? null;
+      newLeft = chunkIndex.getByEnd(index) ?? null;
       if (!newLeft) {
         if (first === this.firstChunk)
           return this;
@@ -9096,7 +9640,7 @@ var MagicString = class MagicString2 {
         newRight = newLeft.next;
       }
     } else {
-      newRight = this.byStart.get(index) ?? null;
+      newRight = chunkIndex.getByStart(index) ?? null;
       if (!newRight) {
         if (last === this.lastChunk)
           return this;
@@ -9143,19 +9687,14 @@ var MagicString = class MagicString2 {
   overwrite(start, end, content, options) {
     if (options === true) {
       if (!warned.storeName) {
-        console.warn("The final argument to magicString.overwrite(...) should be an options object. See https://github.com/rich-harris/magic-string");
+        console.warn("The final argument to magicString.overwrite(...) should be an options object. See https://github.com/made-in-common/magic-string");
         warned.storeName = true;
       }
-      return this.update(start, end, content, {
-        storeName: true,
-        overwrite: true
-      });
+      return this._update(start, end, content, true, true);
     }
-    const optionObject = typeof options === "object" && options ? options : {};
-    return this.update(start, end, content, {
-      ...optionObject,
-      overwrite: !optionObject.contentOnly
-    });
+    const storeName = typeof options === "object" && options ? Boolean(options.storeName) : false;
+    const overwrite = typeof options === "object" && options ? !options.contentOnly : true;
+    return this._update(start, end, content, storeName, overwrite);
   }
   /**
   * Replaces the characters from `start` to `end` with `content`. The same restrictions as `s.remove()` apply.
@@ -9165,6 +9704,22 @@ var MagicString = class MagicString2 {
   * the content is overwritten, or anything that was appended/prepended to the range as well.
   */
   update(start, end, content, options) {
+    let storeName = false;
+    let overwrite = false;
+    if (options === true) {
+      if (!warned.storeName) {
+        console.warn("The final argument to magicString.overwrite(...) should be an options object. See https://github.com/made-in-common/magic-string");
+        warned.storeName = true;
+      }
+      storeName = true;
+    } else if (typeof options === "object" && options) {
+      storeName = Boolean(options.storeName);
+      overwrite = Boolean(options.overwrite);
+    }
+    return this._update(start, end, content, storeName, overwrite);
+  }
+  /** @internal */
+  _update(start, end, content, storeName, overwrite) {
     start = this._resolveIndex(start);
     end = this._resolveIndex(end);
     if (typeof content !== "string")
@@ -9179,30 +9734,23 @@ var MagicString = class MagicString2 {
       throw new MagicStringError(`end must be greater than start (start: ${start}, end: ${end})`);
     this._split(start);
     this._split(end);
-    if (options === true) {
-      if (!warned.storeName) {
-        console.warn("The final argument to magicString.overwrite(...) should be an options object. See https://github.com/rich-harris/magic-string");
-        warned.storeName = true;
-      }
-      options = { storeName: true };
-    }
-    const optionObject = typeof options === "object" && options ? options : {};
-    const storeName = optionObject.storeName || false;
-    const overwrite = optionObject.overwrite || false;
-    if (storeName)
-      this.storedNames.add(this.original.slice(start, end));
-    const first = this.byStart.get(start);
+    const chunkIndex = this.chunkIndex;
+    const first = chunkIndex.getByStart(start);
     for (let chunk = first; chunk.end < end; ) {
       const next = chunk.next;
-      if (next === null || next !== this.byStart.get(chunk.end))
+      if (next === null || next !== chunkIndex.getByStart(chunk.end))
         throw new MagicStringError("cannot overwrite across a split point");
       chunk = next;
     }
-    for (let chunk = first.next; chunk !== null && chunk.start < end; chunk = chunk.next) {
+    for (let chunk = first; chunk.end < end; ) {
+      chunk = chunk.next;
       chunk.edit("", false, !overwrite);
       chunk.replacesUntil = -1;
       chunk.replacedFrom = start;
     }
+    if (storeName)
+      (this.storedNames ??= /* @__PURE__ */ new Set()).add(this.original.slice(start, end));
+    this._hasEdited = true;
     first.edit(content, storeName, !overwrite);
     first.replacesUntil = end;
     first.replacedFrom = -1;
@@ -9227,7 +9775,7 @@ var MagicString = class MagicString2 {
     if (typeof content !== "string")
       throw new MagicStringError(`content must be a string, got ${typeof content}`);
     this._split(index);
-    const chunk = this.byEnd.get(index);
+    const chunk = this.chunkIndex.getByEnd(index);
     if (chunk)
       chunk.prependLeft(content);
     else
@@ -9244,7 +9792,7 @@ var MagicString = class MagicString2 {
     if (typeof content !== "string")
       throw new MagicStringError(`content must be a string, got ${typeof content}`);
     this._split(index);
-    const chunk = this.byStart.get(index);
+    const chunk = this.chunkIndex.getByStart(index);
     if (chunk)
       chunk.prependRight(content);
     else
@@ -9269,7 +9817,8 @@ var MagicString = class MagicString2 {
       throw new MagicStringError(`end must be greater than start (start: ${start}, end: ${end})`);
     this._split(start);
     this._split(end);
-    let chunk = this.byStart.get(start);
+    const chunkIndex = this.chunkIndex;
+    let chunk = chunkIndex.getByStart(start);
     while (chunk) {
       if (chunk.start > start)
         chunk.intro = "";
@@ -9278,7 +9827,8 @@ var MagicString = class MagicString2 {
       chunk.edit("", false, true);
       chunk.replacesUntil = -1;
       chunk.replacedFrom = -1;
-      chunk = end > chunk.end ? this.byStart.get(chunk.end) : void 0;
+      this._hasEdited = true;
+      chunk = end > chunk.end ? chunkIndex.getByStart(chunk.end) : void 0;
     }
     return this;
   }
@@ -9296,10 +9846,11 @@ var MagicString = class MagicString2 {
       throw new MagicStringError(`end must be greater than start (start: ${start}, end: ${end})`);
     this._split(start);
     this._split(end);
-    let chunk = this.byStart.get(start);
+    const chunkIndex = this.chunkIndex;
+    let chunk = chunkIndex.getByStart(start);
     while (chunk) {
       chunk.reset();
-      chunk = end > chunk.end ? this.byStart.get(chunk.end) : void 0;
+      chunk = end > chunk.end ? chunkIndex.getByStart(chunk.end) : void 0;
     }
     return this;
   }
@@ -9309,15 +9860,23 @@ var MagicString = class MagicString2 {
   lastChar() {
     if (this.outro.length)
       return this.outro[this.outro.length - 1];
-    let chunk = this.lastChunk;
-    while (chunk) {
-      if (chunk.outro.length)
-        return chunk.outro[chunk.outro.length - 1];
-      if (chunk.content.length)
-        return chunk.content[chunk.content.length - 1];
-      if (chunk.intro.length)
-        return chunk.intro[chunk.intro.length - 1];
-      chunk = chunk.previous;
+    if (this.firstChunk === null) {
+      if (this.original.length)
+        return this.original[this.original.length - 1];
+    } else {
+      let chunk = this.lastChunk;
+      while (chunk) {
+        if (chunk.outro.length)
+          return chunk.outro[chunk.outro.length - 1];
+        if (chunk.edited) {
+          if (chunk._content.length)
+            return chunk._content[chunk._content.length - 1];
+        } else if (chunk.end > chunk.start)
+          return this.original[chunk.end - 1];
+        if (chunk.intro.length)
+          return chunk.intro[chunk.intro.length - 1];
+        chunk = chunk.previous;
+      }
     }
     if (this.intro.length)
       return this.intro[this.intro.length - 1];
@@ -9331,27 +9890,36 @@ var MagicString = class MagicString2 {
     if (lineIndex !== -1)
       return this.outro.slice(lineIndex + 1);
     let lineStr = this.outro;
-    let chunk = this.lastChunk;
-    while (chunk) {
-      if (chunk.outro.length > 0) {
-        lineIndex = chunk.outro.lastIndexOf(n);
+    if (this.firstChunk === null) {
+      if (this.original.length > 0) {
+        lineIndex = this.original.lastIndexOf(n);
         if (lineIndex !== -1)
-          return chunk.outro.slice(lineIndex + 1) + lineStr;
-        lineStr = chunk.outro + lineStr;
+          return this.original.slice(lineIndex + 1) + lineStr;
+        lineStr = this.original + lineStr;
       }
-      if (chunk.content.length > 0) {
-        lineIndex = chunk.content.lastIndexOf(n);
-        if (lineIndex !== -1)
-          return chunk.content.slice(lineIndex + 1) + lineStr;
-        lineStr = chunk.content + lineStr;
+    } else {
+      let chunk = this.lastChunk;
+      while (chunk) {
+        if (chunk.outro.length > 0) {
+          lineIndex = chunk.outro.lastIndexOf(n);
+          if (lineIndex !== -1)
+            return chunk.outro.slice(lineIndex + 1) + lineStr;
+          lineStr = chunk.outro + lineStr;
+        }
+        if (chunk.content.length > 0) {
+          lineIndex = chunk.content.lastIndexOf(n);
+          if (lineIndex !== -1)
+            return chunk.content.slice(lineIndex + 1) + lineStr;
+          lineStr = chunk.content + lineStr;
+        }
+        if (chunk.intro.length > 0) {
+          lineIndex = chunk.intro.lastIndexOf(n);
+          if (lineIndex !== -1)
+            return chunk.intro.slice(lineIndex + 1) + lineStr;
+          lineStr = chunk.intro + lineStr;
+        }
+        chunk = chunk.previous;
       }
-      if (chunk.intro.length > 0) {
-        lineIndex = chunk.intro.lastIndexOf(n);
-        if (lineIndex !== -1)
-          return chunk.intro.slice(lineIndex + 1) + lineStr;
-        lineStr = chunk.intro + lineStr;
-      }
-      chunk = chunk.previous;
     }
     lineIndex = this.intro.lastIndexOf(n);
     if (lineIndex !== -1)
@@ -9368,22 +9936,24 @@ var MagicString = class MagicString2 {
   slice(start = 0, end = this.original.length - this.offset) {
     start = this._resolveIndex(start);
     end = this._resolveIndex(end);
-    let result = "";
-    let chunk;
-    if (this.hasMovedChunks) {
-      chunk = this.firstChunk;
-      while (chunk && (chunk.start > start || chunk.end <= start)) {
-        if (chunk.start < end && chunk.end >= end || end === 0 && chunk.start === 0)
-          return result;
-        chunk = chunk.next;
+    if (!this.hasMovedChunks && start >= end)
+      return "";
+    if (this.firstChunk === null)
+      return this.original.slice(start, end);
+    let chunk = this._chunkAt(start);
+    if (chunk && chunk.edited && chunk.start !== start) {
+      if (this.hasMovedChunks && end <= this.original.length) {
+        while (chunk) {
+          if (chunk.start < end && chunk.end >= end || end === 0 && chunk.start === 0)
+            break;
+          chunk = chunk.next;
+        }
+        if (!chunk)
+          return "";
       }
-    } else {
-      if (start >= end)
-        return result;
-      chunk = this._chunkAt(start);
-    }
-    if (chunk && chunk.edited && chunk.start !== start)
       throw new MagicStringError(`cannot use edited character ${start} as slice start anchor`);
+    }
+    let result = "";
     const startChunk = chunk;
     while (chunk) {
       if (end === 0 && chunk.start === 0)
@@ -9394,14 +9964,22 @@ var MagicString = class MagicString2 {
       if (containsEnd && chunk.edited && chunk.end !== end)
         throw new MagicStringError(`cannot use edited character ${end} as slice end anchor`);
       const sliceStart = startChunk === chunk ? start - chunk.start : 0;
-      const sliceEnd = containsEnd ? chunk.content.length + end - chunk.end : chunk.content.length;
-      result += chunk.content.slice(sliceStart, sliceEnd);
+      if (!chunk.edited && chunk._source !== null) {
+        const sliceEnd = containsEnd ? end : chunk.end;
+        result += chunk._source.slice(chunk.start + sliceStart, sliceEnd);
+      } else {
+        const content = chunk.content;
+        const sliceEnd = containsEnd ? content.length + end - chunk.end : content.length;
+        result += content.slice(sliceStart, sliceEnd);
+      }
       if (chunk.outro && (!containsEnd || chunk.end === end))
         result += chunk.outro;
       if (containsEnd)
         break;
       chunk = chunk.next;
     }
+    if (!chunk && this.hasMovedChunks && end <= this.original.length)
+      return "";
     return result;
   }
   /**
@@ -9430,58 +10008,39 @@ var MagicString = class MagicString2 {
   }
   /**
   * The chunk whose original range holds `index` (`chunk.start <= index < chunk.end`),
-  * or `undefined` when `index` is at or past the end. Searches from the last
-  * visited chunk so that scans over nearby indices stay cheap.
+  * or `undefined` when `index` is at or past the end.
   *
   * @internal
   */
   _chunkAt(index) {
-    let chunk = this.byStart.get(index);
-    if (chunk)
-      return chunk;
-    chunk = this.lastSearchedChunk;
-    const searchForward = index >= chunk.end;
-    while (chunk && !chunk.contains(index))
-      chunk = searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start);
-    if (chunk)
-      this.lastSearchedChunk = chunk;
-    return chunk;
+    if (this.original.length === 0)
+      return index === 0 ? this.firstChunk : void 0;
+    return this.chunkIndex.findContaining(index);
   }
   /** @internal */
   _split(index) {
-    if (this.byStart.get(index) || this.byEnd.get(index))
-      return;
-    let chunk = this.lastSearchedChunk;
-    let previousChunk = chunk;
-    const searchForward = index > chunk.end;
-    while (chunk) {
-      if (chunk.contains(index))
-        return this._splitChunk(chunk, index);
-      chunk = searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start);
-      if (chunk === previousChunk)
-        return;
-      previousChunk = chunk;
-    }
+    const chunk = (this.chunkIndex ?? (this._ensureChunks(), this.chunkIndex)).findContaining(index);
+    if (chunk !== void 0 && chunk.start < index)
+      return this._splitChunk(chunk, index);
   }
   /** @internal */
   _splitChunk(chunk, index) {
-    if (chunk.edited && chunk.content.length) {
-      const loc = getLocator(this.original)(index);
+    if (chunk.edited && chunk._content.length) {
+      const loc = getLocator(this._getLineOffsets())(index);
       throw new MagicStringError(`cannot split a chunk that has already been edited (${loc.line}:${loc.column} \u2013 "${chunk.original}")`);
     }
     const newChunk = chunk.split(index);
-    this.byEnd.set(index, chunk);
-    this.byStart.set(index, newChunk);
-    this.byEnd.set(newChunk.end, newChunk);
+    this.chunkIndex.insertAfterSplit(chunk, newChunk);
     if (chunk === this.lastChunk)
       this.lastChunk = newChunk;
-    this.lastSearchedChunk = chunk;
     return true;
   }
   /**
   * Returns the generated string.
   */
   toString() {
+    if (this.firstChunk === null)
+      return this.intro + this.original + this.outro;
     let str = this.intro;
     let chunk = this.firstChunk;
     while (chunk) {
@@ -9496,11 +10055,16 @@ var MagicString = class MagicString2 {
   isEmpty() {
     if (this.intro.length && this.intro.trim())
       return false;
-    let chunk = this.firstChunk;
-    while (chunk) {
-      if (chunk.intro.length && chunk.intro.trim() || chunk.content.length && chunk.content.trim() || chunk.outro.length && chunk.outro.trim())
+    if (this.firstChunk === null) {
+      if (this.original.length && this.original.trim())
         return false;
-      chunk = chunk.next;
+    } else {
+      let chunk = this.firstChunk;
+      while (chunk) {
+        if (chunk.intro.length && chunk.intro.trim() || chunk.content.length && chunk.content.trim() || chunk.outro.length && chunk.outro.trim())
+          return false;
+        chunk = chunk.next;
+      }
     }
     if (this.outro.length && this.outro.trim())
       return false;
@@ -9512,10 +10076,12 @@ var MagicString = class MagicString2 {
   * character) is not counted, so this can differ from `s.toString().length`.
   */
   length() {
+    if (this.firstChunk === null)
+      return this.original.length;
     let chunk = this.firstChunk;
     let length = 0;
     while (chunk) {
-      length += chunk.intro.length + chunk.content.length + chunk.outro.length;
+      length += chunk.intro.length + chunk.contentLength + chunk.outro.length;
       chunk = chunk.next;
     }
     return length;
@@ -9534,10 +10100,11 @@ var MagicString = class MagicString2 {
   }
   /** @internal */
   trimEndAborted(charType) {
-    const rx = new RegExp(`${charType || "\\s"}+$`);
+    const rx = new RegExp(`(?:${charType || "\\s"})+$`);
     this.outro = this.outro.replace(rx, "");
     if (this.outro.length)
       return true;
+    this._ensureChunks();
     let chunk = this.lastChunk;
     do {
       const end = chunk.end;
@@ -9546,10 +10113,10 @@ var MagicString = class MagicString2 {
         const next = chunk.next;
         if (this.lastChunk === chunk)
           this.lastChunk = next;
-        this.byEnd.set(chunk.end, chunk);
-        this.byStart.set(next.start, next);
-        this.byEnd.set(next.end, next);
-      }
+        this.chunkIndex.insertAfterSplit(chunk, next);
+        this._hasEdited = true;
+      } else if (chunk.contentLength === 0)
+        this._hasEdited = true;
       if (aborted)
         return true;
       chunk = chunk.previous;
@@ -9566,11 +10133,11 @@ var MagicString = class MagicString2 {
   }
   /** @internal */
   trimStartAborted(charType) {
-    const rx = new RegExp(`^${charType || "\\s"}+`);
+    const rx = new RegExp(`^(?:${charType || "\\s"})+`);
     this.intro = this.intro.replace(rx, "");
     if (this.intro.length)
       return true;
-    let chunk = this.firstChunk;
+    let chunk = this._ensureChunks();
     do {
       const end = chunk.end;
       const aborted = chunk.trimStart(rx);
@@ -9578,10 +10145,10 @@ var MagicString = class MagicString2 {
         const next = chunk.next;
         if (chunk === this.lastChunk)
           this.lastChunk = next;
-        this.byEnd.set(chunk.end, chunk);
-        this.byStart.set(next.start, next);
-        this.byEnd.set(next.end, next);
-      }
+        this.chunkIndex.insertAfterSplit(chunk, next);
+        this._hasEdited = true;
+      } else if (chunk.contentLength === 0)
+        this._hasEdited = true;
       if (aborted)
         return true;
       chunk = chunk.next;
@@ -9602,6 +10169,8 @@ var MagicString = class MagicString2 {
   hasChanged() {
     if (this.intro || this.outro)
       return true;
+    if (this.firstChunk === null)
+      return false;
     let outputIndex = 0;
     let chunk = this.firstChunk;
     while (chunk) {
@@ -9620,57 +10189,100 @@ var MagicString = class MagicString2 {
   }
   /**
   * Whether the original range [start, end) has had any of its characters
-  * removed. `replace`/`replaceAll` search `original`, so a match can land on
-  * text that is no longer in the output - overwriting it would resurrect the
-  * removed characters, so such matches are skipped instead.
+  * removed, or starts or ends inside content that was overwritten.
+  * `replace`/`replaceAll` search `original`, so a match can land on text
+  * that is no longer in the output - overwriting it would resurrect the
+  * removed characters, and a match boundary inside a replacement has no
+  * corresponding position in the output to split at. Such matches are
+  * skipped instead, so later matches that are still present can be replaced.
+  * A match that covers a replacement whole, boundaries on chunk edges, is
+  * not skipped: overwriting it replaces the replacement.
   *
   * @internal
   */
-  _hasRemovedContent(start, end) {
-    const atBoundary = this.byStart.get(start);
-    if (atBoundary && start === end) {
-      const previous = this.byEnd.get(start);
-      return !!previous && previous.content === "" && atBoundary.content === "";
+  _hasEditedContent(start, end) {
+    if (!this._hasEdited)
+      return false;
+    const chunkIndex = this.chunkIndex;
+    const isEmptiedTail = (c) => {
+      if (c.contentLength !== 0 || c.replacedFrom < 0)
+        return false;
+      const starter = chunkIndex.getByStart(c.replacedFrom);
+      return starter.contentLength !== 0 && starter.replacesUntil >= c.end;
+    };
+    if (start === end) {
+      const atBoundary = chunkIndex.getByStart(start);
+      if (atBoundary) {
+        const previous = chunkIndex.getByEnd(start);
+        if (previous && previous !== atBoundary && previous.contentLength === 0 && atBoundary.contentLength === 0 && !isEmptiedTail(previous))
+          return true;
+      }
     }
-    let chunk = this._chunkAt(start);
+    let chunk = chunkIndex.findContaining(start);
     while (chunk && chunk.start < end) {
-      if (chunk.content === "" && (chunk.replacedFrom < start || this.byStart.get(chunk.replacedFrom).replacesUntil < chunk.end))
+      if (chunk.edited && chunk.contentLength !== 0 && (start > chunk.start || end < chunk.end))
         return true;
-      chunk = this.byStart.get(chunk.end);
+      if (chunk.contentLength === 0 && (chunk.replacedFrom < start || !isEmptiedTail(chunk)))
+        return true;
+      chunk = chunkIndex.getByStart(chunk.end);
     }
-    return false;
+    const after = chunkIndex.findContaining(end);
+    return !!after && isEmptiedTail(after);
   }
   /** @internal */
   _replaceRegexp(searchValue, replacement) {
+    const original = this.original;
+    const isStringReplacement = typeof replacement === "string";
+    const hasDollar = isStringReplacement && replacement.includes("$");
     function getReplacement(match, index, str) {
-      if (typeof replacement === "string")
+      if (isStringReplacement) {
+        if (!hasDollar)
+          return replacement;
         return expandReplacement(replacement, match[0], index, str, match.slice(1), match.groups);
-      else
+      } else {
+        const len = match.length;
+        if (len === 1)
+          return replacement(match[0], index, str);
+        if (len === 2)
+          return match.groups === void 0 ? replacement(match[0], match[1], index, str) : replacement(match[0], match[1], index, str, match.groups);
         return match.groups === void 0 ? replacement(match[0], ...match.slice(1), index, str) : replacement(match[0], ...match.slice(1), index, str, match.groups);
+      }
     }
     const replaceMatch = (match) => {
       if (match.index == null)
         return false;
-      if (this._hasRemovedContent(match.index, match.index + match[0].length))
+      const matched = match[0];
+      if (this._hasEdited && this._hasEditedContent(match.index, match.index + matched.length))
         return false;
-      const replacement2 = getReplacement(match, match.index, this.original);
-      if (replacement2 === match[0])
+      const nextReplacement = getReplacement(match, match.index, original);
+      if (nextReplacement === matched)
         return true;
-      if (match[0].length === 0)
-        this.appendRight(match.index - this.offset, replacement2);
+      if (matched.length === 0)
+        this.appendRight(match.index - this.offset, nextReplacement);
       else
-        this.overwrite(match.index - this.offset, match.index + match[0].length - this.offset, replacement2);
+        this._update(match.index - this.offset, match.index + matched.length - this.offset, nextReplacement, false, true);
       return true;
     };
     if (searchValue.global) {
       searchValue.lastIndex = 0;
-      for (const match of this.original.matchAll(searchValue))
-        replaceMatch(match);
+      if (searchValue instanceof RegExp && searchValue[Symbol.matchAll] === RegExp.prototype[Symbol.matchAll]) {
+        const regex = new RegExp(searchValue.source, searchValue.flags);
+        const unicode = regex.unicode || regex.flags.includes("v");
+        let match = regex.exec(original);
+        while (match !== null) {
+          replaceMatch(match);
+          if (match[0].length === 0)
+            regex.lastIndex = advanceRegexIndex(original, regex.lastIndex, unicode);
+          match = regex.exec(original);
+        }
+      } else
+        for (const match of original.matchAll(searchValue))
+          replaceMatch(match);
     } else {
-      const match = this.original.match(searchValue);
+      const match = original.match(searchValue);
       if (match && !replaceMatch(match)) {
         const global = new RegExp(searchValue.source, `${searchValue.flags}g`);
-        for (const next of this.original.matchAll(global))
+        for (const next of original.matchAll(global))
           if (replaceMatch(next))
             break;
       }
@@ -9682,7 +10294,7 @@ var MagicString = class MagicString2 {
     const { original } = this;
     let index = original.indexOf(string);
     while (index !== -1) {
-      if (this._hasRemovedContent(index, index + string.length)) {
+      if (this._hasEditedContent(index, index + string.length)) {
         index = original.indexOf(string, index + string.length);
         continue;
       }
@@ -9714,7 +10326,7 @@ var MagicString = class MagicString2 {
     const stringLength = string.length;
     if (stringLength === 0) {
       for (let index = 0; index <= original.length; index += 1) {
-        if (this._hasRemovedContent(index, index))
+        if (this._hasEditedContent(index, index))
           continue;
         const _replacement = typeof replacement === "function" ? replacement("", index, original) : expandReplacement(replacement, "", index, original, [], void 0);
         if (_replacement !== "")
@@ -9723,7 +10335,7 @@ var MagicString = class MagicString2 {
       return this;
     }
     for (let index = original.indexOf(string); index !== -1; index = original.indexOf(string, index + stringLength)) {
-      if (this._hasRemovedContent(index, index + stringLength))
+      if (this._hasEditedContent(index, index + stringLength))
         continue;
       const previous = original.slice(index, index + stringLength);
       const _replacement = typeof replacement === "function" ? replacement(previous, index, original) : expandReplacement(replacement, previous, index, original, [], void 0);
@@ -15515,4 +16127,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-SBTDL346.js.map
+//# sourceMappingURL=chunk-5PRF5SIB.js.map
