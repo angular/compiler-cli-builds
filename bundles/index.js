@@ -17,7 +17,7 @@ import {
   isTsDiagnostic,
   performCompilation,
   readConfiguration
-} from "./chunk-OKCOTNKX.js";
+} from "./chunk-VS7VD4C6.js";
 import {
   ConsoleLogger,
   LogLevel
@@ -37,7 +37,7 @@ import {
   incrementalFromStateTicket,
   isDocEntryWithSourceInfo,
   resourceChangeTicket
-} from "./chunk-63CJFDOJ.js";
+} from "./chunk-6APYYLZ7.js";
 import {
   ActivePerfRecorder,
   InliningMode,
@@ -48,7 +48,7 @@ import {
   getDownlevelDecoratorsTransform,
   getInitializerApiJitTransform,
   isShim
-} from "./chunk-5PRF5SIB.js";
+} from "./chunk-KRHVZXBQ.js";
 import {
   CompletionKind,
   ErrorCode,
@@ -73,8 +73,9 @@ import {
   isLocalCompilationDiagnostics,
   isNamedClassDeclaration,
   ngErrorCode,
-  readSpanComment
-} from "./chunk-MHPKTB2E.js";
+  readSpanComment,
+  shouldReportTemplateDiagnostic
+} from "./chunk-RI2AU53K.js";
 import "./chunk-OLDMI3RF.js";
 import {
   InvalidFileSystem,
@@ -105,7 +106,7 @@ import "./chunk-IEBNHER4.js";
 
 // packages/compiler-cli/src/version.js
 import { Version } from "@angular/compiler";
-var VERSION = new Version("22.4.0-next.2+sha-3b25f04");
+var VERSION = new Version("22.4.0-next.2+sha-e978db6");
 
 // packages/compiler-cli/private/tooling.js
 var GLOBAL_DEFS_FOR_TERSER = {
@@ -290,6 +291,7 @@ export {
   resolve,
   resourceChangeTicket,
   setFileSystem,
+  shouldReportTemplateDiagnostic,
   toRelativeImport
 };
 /**

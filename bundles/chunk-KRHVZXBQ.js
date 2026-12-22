@@ -28,7 +28,7 @@ import {
   TcbInliningRequirement,
   TypeParameterEmitter,
   TypeScriptReflectionHost,
-  addDiagnosticChain,
+  addExposeSymbolSuggestion,
   assertSuccessfulReferenceEmit,
   attachAliasImportDeclaration,
   attachDefaultImportDeclaration,
@@ -53,6 +53,7 @@ import {
   getSourceFileOrNull,
   getSourceMapping,
   getTokenAtPosition,
+  getTypeCheckId,
   hasInjectableFields,
   identifierOfNode,
   isAliasImportDeclaration,
@@ -68,6 +69,7 @@ import {
   makeDiagnostic,
   makeDiagnosticChain,
   makeRelatedInformation,
+  makeTemplateDiagnostic,
   ngErrorCode,
   nodeNameForError,
   presetImportManagerForceNamespaceImports,
@@ -75,14 +77,16 @@ import {
   reflectClassMember,
   reflectObjectLiteral,
   requiresInlineTypeCheckBlock,
+  shouldReportDiagnostic,
   tempPrint,
   toUnredirectedSourceFile,
   traceDynamicValue,
+  translateDiagnostic,
   translateExpression,
   translateStatement,
   translateType,
   typeNodeToValueExpr
-} from "./chunk-MHPKTB2E.js";
+} from "./chunk-RI2AU53K.js";
 import {
   absoluteFrom,
   absoluteFromSourceFile,
@@ -5157,7 +5161,7 @@ function _extractTemplateStyleUrls(template) {
 
 // packages/compiler-cli/src/ngtsc/annotations/component/src/handler.js
 import { compileClassDebugInfo, compileComponentClassMetadata, compileComponentDeclareClassMetadata, compileComponentFromMetadata, compileDeclareComponentFromMetadata, compileDeferResolverFunction, compileHmrInitializer, ConstantPool as ConstantPool2, createHostElement as createHostElement2, CssSelector as CssSelector3, DomElementSchemaRegistry as DomElementSchemaRegistry3, ExternalExpr as ExternalExpr8, FactoryTarget as FactoryTarget3, makeBindingParser as makeBindingParser2, MatchSource as MatchSource2, outputAst as o4, R3TargetBinder as R3TargetBinder2, R3TemplateDependencyKind, SelectorMatcher as SelectorMatcher2, ViewEncapsulation as ViewEncapsulation2 } from "@angular/compiler";
-import ts43 from "typescript";
+import ts40 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/incremental/semantic_graph/src/api.js
 import ts20 from "typescript";
@@ -7703,171 +7707,11 @@ var HmrModuleImportRewriter = class {
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/checker.js
 import { CssSelector as CssSelector2, DomElementSchemaRegistry as DomElementSchemaRegistry2, ExternalExpr as ExternalExpr7, ParseSourceSpan as ParseSourceSpan4, WrappedNodeExpr as WrappedNodeExpr9 } from "@angular/compiler";
-import ts40 from "typescript";
-
-// packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/diagnostic.js
-import ts29 from "typescript";
-function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, relatedMessages, deprecatedDiagInfo) {
-  if (mapping.type === "direct") {
-    let relatedInformation = [];
-    if (relatedMessages !== void 0) {
-      for (const relatedMessage of relatedMessages) {
-        relatedInformation.push({
-          category: ts29.DiagnosticCategory.Message,
-          code: 0,
-          file: relatedMessage.sourceFile ?? mapping.node.getSourceFile(),
-          start: relatedMessage.start,
-          length: relatedMessage.end - relatedMessage.start,
-          messageText: relatedMessage.text
-        });
-      }
-    }
-    if (deprecatedDiagInfo !== void 0) {
-      relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
-    }
-    return {
-      source: "ngtsc",
-      code,
-      category,
-      messageText,
-      file: mapping.node.getSourceFile(),
-      sourceFile: mapping.node.getSourceFile(),
-      typeCheckId: id,
-      start: span.start.offset,
-      length: span.end.offset - span.start.offset,
-      relatedInformation,
-      reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
-    };
-  } else if (mapping.type === "indirect" || mapping.type === "external") {
-    const componentSf = mapping.componentClass.getSourceFile();
-    const componentName = mapping.componentClass.name.text;
-    const fileName = mapping.type === "indirect" ? `${componentSf.fileName} (${componentName} template)` : mapping.templateUrl;
-    let sf;
-    try {
-      sf = getParsedTemplateSourceFile(fileName, mapping);
-    } catch (e) {
-      let relatedInformation2 = [];
-      if (relatedMessages !== void 0) {
-        for (const relatedMessage of relatedMessages) {
-          relatedInformation2.push({
-            category: ts29.DiagnosticCategory.Message,
-            code: 0,
-            file: relatedMessage.sourceFile ?? componentSf,
-            start: relatedMessage.start,
-            length: relatedMessage.end - relatedMessage.start,
-            messageText: relatedMessage.text
-          });
-        }
-      }
-      const failureChain = makeDiagnosticChain(`Failed to report an error in '${fileName}' at ${span.start.line + 1}:${span.start.col + 1}`, [makeDiagnosticChain(e?.stack ?? `${e}`)]);
-      return {
-        source: "ngtsc",
-        category,
-        code,
-        messageText: addDiagnosticChain(messageText, [failureChain]),
-        file: componentSf,
-        sourceFile: componentSf,
-        typeCheckId: id,
-        // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
-        // and getEnd() are used because they don't include surrounding whitespace.
-        start: mapping.node.getStart(),
-        length: mapping.node.getEnd() - mapping.node.getStart(),
-        relatedInformation: relatedInformation2,
-        reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
-      };
-    }
-    let relatedInformation = [];
-    if (relatedMessages !== void 0) {
-      for (const relatedMessage of relatedMessages) {
-        relatedInformation.push({
-          category: ts29.DiagnosticCategory.Message,
-          code: 0,
-          file: relatedMessage.sourceFile ?? sf,
-          start: relatedMessage.start,
-          length: relatedMessage.end - relatedMessage.start,
-          messageText: relatedMessage.text
-        });
-      }
-    }
-    let typeForMessage;
-    if (category === ts29.DiagnosticCategory.Warning) {
-      typeForMessage = "Warning";
-    } else if (category === ts29.DiagnosticCategory.Suggestion) {
-      typeForMessage = "Suggestion";
-    } else if (category === ts29.DiagnosticCategory.Message) {
-      typeForMessage = "Message";
-    } else {
-      typeForMessage = "Error";
-    }
-    if (deprecatedDiagInfo !== void 0) {
-      relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
-    }
-    relatedInformation.push({
-      category: ts29.DiagnosticCategory.Message,
-      code: 0,
-      file: componentSf,
-      // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
-      // and getEnd() are used because they don't include surrounding whitespace.
-      start: mapping.node.getStart(),
-      length: mapping.node.getEnd() - mapping.node.getStart(),
-      messageText: `${typeForMessage} occurs in the template of component ${componentName}.`
-    });
-    return {
-      source: "ngtsc",
-      category,
-      code,
-      messageText,
-      file: sf,
-      sourceFile: componentSf,
-      typeCheckId: id,
-      start: span.start.offset,
-      length: span.end.offset - span.start.offset,
-      // Show a secondary message indicating the component whose template contains the error.
-      relatedInformation,
-      reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
-    };
-  } else {
-    throw new Error(`Unexpected source mapping type: ${mapping.type}`);
-  }
-}
-var TemplateSourceFile = Symbol("TemplateSourceFile");
-function getParsedTemplateSourceFile(fileName, mapping) {
-  if (mapping[TemplateSourceFile] === void 0) {
-    mapping[TemplateSourceFile] = parseTemplateAsSourceFile(fileName, mapping.template);
-  }
-  return mapping[TemplateSourceFile];
-}
-var parseTemplateAsSourceFileForTest = null;
-function parseTemplateAsSourceFile(fileName, template) {
-  if (parseTemplateAsSourceFileForTest !== null) {
-    return parseTemplateAsSourceFileForTest(fileName, template);
-  }
-  return ts29.createSourceFile(
-    fileName,
-    template,
-    ts29.ScriptTarget.Latest,
-    /* setParentNodes */
-    false,
-    ts29.ScriptKind.JSX
-  );
-}
-
-// packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/id.js
-var TYPE_CHECK_ID_MAP = Symbol("TypeCheckId");
-function getTypeCheckId(clazz) {
-  const sf = clazz.getSourceFile();
-  if (sf[TYPE_CHECK_ID_MAP] === void 0) {
-    sf[TYPE_CHECK_ID_MAP] = /* @__PURE__ */ new Map();
-  }
-  if (sf[TYPE_CHECK_ID_MAP].get(clazz) === void 0) {
-    sf[TYPE_CHECK_ID_MAP].set(clazz, `tcb${sf[TYPE_CHECK_ID_MAP].size + 1}`);
-  }
-  return sf[TYPE_CHECK_ID_MAP].get(clazz);
-}
+import ts37 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/completion.js
 import { EmptyExpr, ImplicitReceiver, PropertyRead, SafePropertyRead, ThisReceiver, TmplAstLetDeclaration, TmplAstReference, TmplAstTextAttribute, TmplAstVariable } from "@angular/compiler";
-import ts30 from "typescript";
+import ts29 from "typescript";
 var CompletionEngine = class {
   tcb;
   data;
@@ -7890,7 +7734,7 @@ var CompletionEngine = class {
     this.tcbPath = tcbPath;
     this.tcbIsShim = tcbIsShim;
     const globalRead = findFirstMatchingNode(this.tcb, {
-      filter: ts30.isPropertyAccessExpression,
+      filter: ts29.isPropertyAccessExpression,
       withExpressionIdentifier: ExpressionIdentifier.COMPONENT_COMPLETION
     });
     if (globalRead !== null) {
@@ -7934,7 +7778,7 @@ var CompletionEngine = class {
     let nodeContext = null;
     if (node instanceof EmptyExpr) {
       const nodeLocation = findFirstMatchingNode(this.tcb, {
-        filter: ts30.isIdentifier,
+        filter: ts29.isIdentifier,
         withSpan: node.sourceSpan
       });
       if (nodeLocation !== null) {
@@ -7947,7 +7791,7 @@ var CompletionEngine = class {
     }
     if (node instanceof PropertyRead && (node.receiver instanceof ImplicitReceiver || node.receiver instanceof ThisReceiver)) {
       const nodeLocation = findFirstMatchingNode(this.tcb, {
-        filter: ts30.isPropertyAccessExpression,
+        filter: ts29.isPropertyAccessExpression,
         withSpan: node.sourceSpan
       });
       if (nodeLocation) {
@@ -7971,23 +7815,23 @@ var CompletionEngine = class {
     let tsExpr = null;
     if (expr instanceof PropertyRead) {
       tsExpr = findFirstMatchingNode(this.tcb, {
-        filter: ts30.isPropertyAccessExpression,
+        filter: ts29.isPropertyAccessExpression,
         withSpan: expr.nameSpan
       });
     } else if (expr instanceof SafePropertyRead) {
       tsExpr = findFirstMatchingNode(this.tcb, {
-        filter: ts30.isPropertyAccessExpression,
+        filter: ts29.isPropertyAccessExpression,
         withSpan: expr.nameSpan
       });
       const ternaryExpr = tsExpr === null ? findFirstMatchingNode(this.tcb, {
-        filter: ts30.isParenthesizedExpression,
+        filter: ts29.isParenthesizedExpression,
         withSpan: expr.sourceSpan
       }) : null;
-      if (ternaryExpr !== null && ts30.isConditionalExpression(ternaryExpr.expression)) {
+      if (ternaryExpr !== null && ts29.isConditionalExpression(ternaryExpr.expression)) {
         const whenTrue = ternaryExpr.expression.whenTrue;
-        if (ts30.isPropertyAccessExpression(whenTrue)) {
+        if (ts29.isPropertyAccessExpression(whenTrue)) {
           tsExpr = whenTrue;
-        } else if (ts30.isCallExpression(whenTrue) && ts30.isPropertyAccessExpression(whenTrue.expression)) {
+        } else if (ts29.isCallExpression(whenTrue) && ts29.isPropertyAccessExpression(whenTrue.expression)) {
           tsExpr = whenTrue.expression;
         }
       }
@@ -8010,15 +7854,15 @@ var CompletionEngine = class {
     let tsExpr = null;
     if (expr instanceof TmplAstTextAttribute) {
       const strNode = findFirstMatchingNode(this.tcb, {
-        filter: ts30.isParenthesizedExpression,
+        filter: ts29.isParenthesizedExpression,
         withSpan: expr.sourceSpan
       });
-      if (strNode !== null && ts30.isStringLiteral(strNode.expression)) {
+      if (strNode !== null && ts29.isStringLiteral(strNode.expression)) {
         tsExpr = strNode.expression;
       }
     } else {
       tsExpr = findFirstMatchingNode(this.tcb, {
-        filter: (n2) => ts30.isStringLiteral(n2) || ts30.isNumericLiteral(n2),
+        filter: (n2) => ts29.isStringLiteral(n2) || ts29.isNumericLiteral(n2),
         withSpan: expr.sourceSpan
       });
     }
@@ -8026,7 +7870,7 @@ var CompletionEngine = class {
       return null;
     }
     let positionInShimFile = tsExpr.getEnd();
-    if (ts30.isStringLiteral(tsExpr)) {
+    if (ts29.isStringLiteral(tsExpr)) {
       positionInShimFile -= 1;
     }
     const res = {
@@ -10357,11 +10201,11 @@ var MagicString = class MagicString2 {
 };
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/context.js
-import ts37 from "typescript";
+import ts36 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/dom.js
 import { CUSTOM_ELEMENTS_SCHEMA as CUSTOM_ELEMENTS_SCHEMA2, DomElementSchemaRegistry, NO_ERRORS_SCHEMA as NO_ERRORS_SCHEMA2 } from "@angular/compiler";
-import ts31 from "typescript";
+import ts30 from "typescript";
 var REGISTRY = new DomElementSchemaRegistry();
 var REMOVE_XHTML_REGEX = /^:xhtml:/;
 var UNCLAIMED_EVENT_CANDIDATE_REGEX = /^[a-zA-Z][a-zA-Z0-9$_]*$/;
@@ -10388,7 +10232,7 @@ var RegistryDomSchemaChecker = class {
       } else {
         errorMsg += `2. To allow any element add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
       }
-      const diag = makeTemplateDiagnostic(id, mapping, sourceSpanForDiagnostics, ts31.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ELEMENT), errorMsg);
+      const diag = makeTemplateDiagnostic(id, mapping, sourceSpanForDiagnostics, ts30.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ELEMENT), errorMsg);
       this._diagnostics.push(diag);
     }
   }
@@ -10396,7 +10240,7 @@ var RegistryDomSchemaChecker = class {
     const report = REGISTRY.validateProperty(name);
     if (report.error) {
       const mapping = this.resolver.getTemplateSourceMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts31.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts30.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
       this._diagnostics.push(diag);
       return;
     }
@@ -10416,7 +10260,7 @@ var RegistryDomSchemaChecker = class {
 2. If '${localTagName}' is a Web Component then add 'CUSTOM_ELEMENTS_SCHEMA' to the ${schemas2} of this component to suppress this message.
 3. To allow any property add 'NO_ERRORS_SCHEMA' to the ${schemas2} of this component.`;
       }
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts31.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMsg);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts30.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMsg);
       this._diagnostics.push(diag);
     }
   }
@@ -10435,14 +10279,14 @@ var RegistryDomSchemaChecker = class {
 2. If you're listening to a custom event dispatched by a descendant element, dash-separated event names (e.g. 'my-event') are exempt from this check.
 3. To disable this check entirely, set 'strictUnclaimedEventNames' to false or remove it from the compiler options.`;
     const mapping = this.resolver.getTemplateSourceMapping(id);
-    const diag = makeTemplateDiagnostic(id, mapping, span, ts31.DiagnosticCategory.Error, ngErrorCode(ErrorCode.UNCLAIMED_EVENT_BINDING), errorMsg);
+    const diag = makeTemplateDiagnostic(id, mapping, span, ts30.DiagnosticCategory.Error, ngErrorCode(ErrorCode.UNCLAIMED_EVENT_BINDING), errorMsg);
     this._diagnostics.push(diag);
   }
   checkHostElementProperty(id, element, name, span, schemas) {
     const report = REGISTRY.validateProperty(name);
     if (report.error) {
       const mapping = this.resolver.getHostBindingsMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts31.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts30.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), report.msg);
       this._diagnostics.push(diag);
       return;
     }
@@ -10452,7 +10296,7 @@ var RegistryDomSchemaChecker = class {
       }
       const errorMessage = `Can't bind to '${name}' since it isn't a known property of '${tagName}'.`;
       const mapping = this.resolver.getHostBindingsMapping(id);
-      const diag = makeTemplateDiagnostic(id, mapping, span, ts31.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMessage);
+      const diag = makeTemplateDiagnostic(id, mapping, span, ts30.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SCHEMA_INVALID_ATTRIBUTE), errorMessage);
       this._diagnostics.push(diag);
       break;
     }
@@ -10464,7 +10308,7 @@ import { TcbExpr as TcbExpr3 } from "@angular/compiler";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/reference_emit_environment.js
 import { TcbExpr } from "@angular/compiler";
-import ts32 from "typescript";
+import ts31 from "typescript";
 var ReferenceEmitEnvironment = class {
   importManager;
   refEmitter;
@@ -10498,9 +10342,9 @@ var ReferenceEmitEnvironment = class {
       exportSymbolName: name,
       requestedFile: this.contextFile
     });
-    if (ts32.isIdentifier(importResult)) {
+    if (ts31.isIdentifier(importResult)) {
       return new TcbExpr(importResult.text);
-    } else if (ts32.isIdentifier(importResult.expression)) {
+    } else if (ts31.isIdentifier(importResult.expression)) {
       return new TcbExpr(`${importResult.expression.text}.${importResult.name.text}`);
     }
     throw new Error("Unexpected value returned by import manager");
@@ -10667,7 +10511,7 @@ var Environment = class extends ReferenceEmitEnvironment {
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/oob.js
 import { AbsoluteSourceSpan, BindingType, OutOfBandDiagnosticCategory, ParseSourceSpan as ParseSourceSpan2, TmplAstBoundAttribute, TmplAstElement } from "@angular/compiler";
-import ts33 from "typescript";
+import ts32 from "typescript";
 var OutOfBandDiagnosticRecorderImpl = class {
   resolver;
   getSourceFile;
@@ -10704,7 +10548,7 @@ var OutOfBandDiagnosticRecorderImpl = class {
     const mapping = this.resolver.getTemplateSourceMapping(id);
     const value = ref.value.trim();
     const errorMsg = `No directive found with exportAs '${value}'.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, ref.valueSpan || ref.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MISSING_REFERENCE_TARGET), errorMsg));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, ref.valueSpan || ref.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MISSING_REFERENCE_TARGET), errorMsg));
   }
   missingPipe(id, ast, isStandalone) {
     if (this.recordedPipes.has(ast)) {
@@ -10727,7 +10571,7 @@ To fix this, import the "${suggestedClassName}" class from "${suggestedImport}" 
 To fix this, import the "${suggestedClassName}" class from "${suggestedImport}" and add it to the "imports" array of the module declaring the component.`;
       }
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MISSING_PIPE), errorMsg));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MISSING_PIPE), errorMsg));
     this.recordedPipes.add(ast);
   }
   deferredPipeUsedEagerly(id, ast, currentBlockName, declaredBlocks) {
@@ -10745,7 +10589,7 @@ To fix this, import the "${suggestedClassName}" class from "${suggestedImport}" 
     if (sourceSpan === null) {
       throw new Error(`Assertion failure: no SourceLocation found for usage of pipe '${ast.name}'.`);
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFERRED_PIPE_USED_EAGERLY), errorMsg));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFERRED_PIPE_USED_EAGERLY), errorMsg));
     this.recordedPipes.add(ast);
   }
   deferredComponentUsedEagerly(id, element, dirMeta, currentBlockName, declaredBlocks) {
@@ -10766,12 +10610,12 @@ To fix this, import the "${suggestedClassName}" class from "${suggestedImport}" 
     if (sourceSpan === null) {
       throw new Error(`Assertion failure: no SourceLocation found for usage of ${kind.toLowerCase()} '${dirMeta.name}'.`);
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFERRED_DIRECTIVE_USED_EAGERLY), errorMsg));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFERRED_DIRECTIVE_USED_EAGERLY), errorMsg));
   }
   duplicateTemplateVar(id, variable, firstDecl) {
     const mapping = this.resolver.getTemplateSourceMapping(id);
     const errorMsg = `Cannot redeclare variable '${variable.name}' as it was previously declared elsewhere for the same template.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, variable.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DUPLICATE_VARIABLE_DECLARATION), errorMsg, [
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, variable.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DUPLICATE_VARIABLE_DECLARATION), errorMsg, [
       {
         text: `The variable '${firstDecl.name}' was first declared here.`,
         start: firstDecl.sourceSpan.start.offset,
@@ -10800,7 +10644,7 @@ To fix this, import the "${suggestedClassName}" class from "${suggestedImport}" 
     const message = `This structural directive supports advanced type inference, but the current compiler configuration prevents its usage. The variable ${varIdentification} will have type 'any' as a result.
 
 Consider enabling the 'strictTemplates' option in your tsconfig.json for better type inference within this template.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, diagnosticVar.keySpan, ts33.DiagnosticCategory.Suggestion, ngErrorCode(ErrorCode.SUGGEST_SUBOPTIMAL_TYPE_INFERENCE), message));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, diagnosticVar.keySpan, ts32.DiagnosticCategory.Suggestion, ngErrorCode(ErrorCode.SUGGEST_SUBOPTIMAL_TYPE_INFERENCE), message));
   }
   splitTwoWayBinding(id, input, output, inputConsumer, outputConsumer) {
     const mapping = this.resolver.getTemplateSourceMapping(id);
@@ -10843,11 +10687,11 @@ Consider enabling the 'strictTemplates' option in your tsconfig.json for better 
         }
       }
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, input.keySpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SPLIT_TWO_WAY_BINDING), errorMsg, relatedMessages));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, input.keySpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.SPLIT_TWO_WAY_BINDING), errorMsg, relatedMessages));
   }
   missingRequiredInputs(id, element, directiveName, isComponent, inputAliases) {
     const message = `Required input${inputAliases.length === 1 ? "" : "s"} ${inputAliases.map((n2) => `'${n2}'`).join(", ")} from ${isComponent ? "component" : "directive"} ${directiveName} must be specified.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), this.getTagNameSpan(element), ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MISSING_REQUIRED_INPUTS), message));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), this.getTagNameSpan(element), ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MISSING_REQUIRED_INPUTS), message));
   }
   illegalForLoopTrackAccess(id, block, access) {
     const sourceSpan = this.resolver.toTemplateParseSourceSpan(id, access.sourceSpan);
@@ -10856,7 +10700,7 @@ Consider enabling the 'strictTemplates' option in your tsconfig.json for better 
     }
     const messageVars = [block.item, ...block.contextVariables.filter((v) => v.value === "$index")].map((v) => `'${v.name}'`).join(", ");
     const message = `Cannot access '${access.name}' inside of a track expression. Only ${messageVars} and properties on the containing component are available to this expression.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.ILLEGAL_FOR_LOOP_TRACK_ACCESS), message));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.ILLEGAL_FOR_LOOP_TRACK_ACCESS), message));
   }
   inaccessibleDeferredTriggerElement(id, trigger) {
     let message;
@@ -10867,7 +10711,7 @@ Consider enabling the 'strictTemplates' option in your tsconfig.json for better 
 Check that an element with #${trigger.reference} exists in the same template and it's accessible from the @defer block.
 Deferred blocks can only access triggers in same view, a parent embedded view or the root view of the @placeholder block.`;
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), trigger.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.INACCESSIBLE_DEFERRED_TRIGGER_ELEMENT), message));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), trigger.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.INACCESSIBLE_DEFERRED_TRIGGER_ELEMENT), message));
   }
   controlFlowPreventingContentProjection(id, category, projectionNode, componentName, slotSelector, controlFlowNode, preservesWhitespaces) {
     const blockName = controlFlowNode.nameSpan.toString().trim();
@@ -10889,25 +10733,25 @@ Deferred blocks can only access triggers in same view, a parent embedded view or
     if (sourceSpan === null) {
       throw new Error(`Assertion failure: no SourceLocation found for property write.`);
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.ILLEGAL_LET_WRITE), `Cannot assign to @let declaration '${target.name}'.`));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.ILLEGAL_LET_WRITE), `Cannot assign to @let declaration '${target.name}'.`));
   }
   letUsedBeforeDefinition(id, node, target) {
     const sourceSpan = this.resolver.toTemplateParseSourceSpan(id, node.sourceSpan);
     if (sourceSpan === null) {
       throw new Error(`Assertion failure: no SourceLocation found for property read.`);
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.LET_USED_BEFORE_DEFINITION), `Cannot read @let declaration '${target.name}' before it has been defined.`));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.LET_USED_BEFORE_DEFINITION), `Cannot read @let declaration '${target.name}' before it has been defined.`));
   }
   conflictingDeclaration(id, decl) {
     const mapping = this.resolver.getTemplateSourceMapping(id);
     const errorMsg = `Cannot declare @let called '${decl.name}' as there is another symbol in the template with the same name.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, decl.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_LET_DECLARATION), errorMsg));
+    this._diagnostics.push(makeTemplateDiagnostic(id, mapping, decl.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_LET_DECLARATION), errorMsg));
   }
   deferImplicitTriggerMissingPlaceholder(id, trigger) {
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), trigger.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFER_IMPLICIT_TRIGGER_MISSING_PLACEHOLDER), "Trigger with no target can only be placed on an @defer that has a @placeholder block"));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), trigger.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFER_IMPLICIT_TRIGGER_MISSING_PLACEHOLDER), "Trigger with no target can only be placed on an @defer that has a @placeholder block"));
   }
   deferImplicitTriggerInvalidPlaceholder(id, trigger) {
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), trigger.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFER_IMPLICIT_TRIGGER_INVALID_PLACEHOLDER), "Trigger with no target can only be placed on an @defer that has a @placeholder block with exactly one root element node"));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), trigger.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.DEFER_IMPLICIT_TRIGGER_INVALID_PLACEHOLDER), "Trigger with no target can only be placed on an @defer that has a @placeholder block with exactly one root element node"));
   }
   formFieldUnsupportedBinding(id, node) {
     let message;
@@ -10926,18 +10770,18 @@ Deferred blocks can only access triggers in same view, a parent embedded view or
     } else {
       message = `Setting the '${node.name}' attribute is not allowed on nodes using the '[formField]' directive`;
     }
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), node.sourceSpan, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FORM_FIELD_UNSUPPORTED_BINDING), message));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), node.sourceSpan, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FORM_FIELD_UNSUPPORTED_BINDING), message));
   }
   multipleMatchingComponents(id, element, componentNames) {
     const start = element.startSourceSpan.start.moveBy(1);
     const end = element.startSourceSpan.end.moveBy(start.offset + element.name.length - element.startSourceSpan.end.offset);
     const span = new ParseSourceSpan2(start, end);
     const names = componentNames.map((n2) => `'${n2}'`).join(", ");
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), span, ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MULTIPLE_MATCHING_COMPONENTS), `Multiple components match node with tagname ${element.name}: ${names}.`));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), span, ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.MULTIPLE_MATCHING_COMPONENTS), `Multiple components match node with tagname ${element.name}: ${names}.`));
   }
   conflictingHostDirectiveBinding(id, node, directiveName, kind, classPropertyName, aliases) {
     const message = `${kind === "input" ? "Input" : "Output"} declared in ${directiveName}.${classPropertyName} is exposed under the following conflicting names: ${aliases.map((a) => `"${a}"`).join(", ")}. An ${kind} can only be exposed under a single name.`;
-    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), this.getTagNameSpan(node), ts33.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_HOST_DIRECTIVE_BINDING), message));
+    this._diagnostics.push(makeTemplateDiagnostic(id, this.resolver.getTemplateSourceMapping(id), this.getTagNameSpan(node), ts32.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_HOST_DIRECTIVE_BINDING), message));
   }
   getTagNameSpan(node) {
     let span;
@@ -10955,14 +10799,14 @@ Deferred blocks can only access triggers in same view, a parent embedded view or
 function translateCategory(category) {
   switch (category) {
     case OutOfBandDiagnosticCategory.Error:
-      return ts33.DiagnosticCategory.Error;
+      return ts32.DiagnosticCategory.Error;
     case OutOfBandDiagnosticCategory.Warning:
-      return ts33.DiagnosticCategory.Warning;
+      return ts32.DiagnosticCategory.Warning;
   }
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/shim.js
-import ts34 from "typescript";
+import ts33 from "typescript";
 var TypeCheckShimGenerator = class {
   extensionPrefix = "ngtypecheck";
   shouldEmit = false;
@@ -10970,7 +10814,7 @@ var TypeCheckShimGenerator = class {
     if (priorShimSf !== null) {
       return priorShimSf;
     }
-    return ts34.createSourceFile(genFilePath, "export const USED_FOR_NG_TYPE_CHECKING = true;", ts34.ScriptTarget.Latest, true, ts34.ScriptKind.TS);
+    return ts33.createSourceFile(genFilePath, "export const USED_FOR_NG_TYPE_CHECKING = true;", ts33.ScriptTarget.Latest, true, ts33.ScriptKind.TS);
   }
   static shimFor(fileName) {
     return absoluteFrom(fileName.replace(/\.tsx?$/, ".ngtypecheck.ts"));
@@ -10979,7 +10823,7 @@ var TypeCheckShimGenerator = class {
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/tcb_adapter.js
 import { AbsoluteSourceSpan as AbsoluteSourceSpan2, ExternalExpr as ExternalExpr6, ExpressionType, TransplantedType, WrappedNodeExpr as WrappedNodeExpr8, ClassPropertyMapping as ClassPropertyMapping2, TcbGenericContextBehavior } from "@angular/compiler";
-import ts35 from "typescript";
+import ts34 from "typescript";
 function adaptTypeCheckBlockMetadata(ref, meta, env, reflector, genericContextBehavior) {
   const refCache = /* @__PURE__ */ new Map();
   const dirCache = /* @__PURE__ */ new Map();
@@ -11231,32 +11075,32 @@ function extractReferenceMetadata(ref, env) {
   };
 }
 function extractNameFromExpr(node) {
-  if (ts35.isIdentifier(node)) {
+  if (ts34.isIdentifier(node)) {
     return node.text;
-  } else if (ts35.isPropertyAccessExpression(node)) {
+  } else if (ts34.isPropertyAccessExpression(node)) {
     const receiver = extractNameFromExpr(node.expression);
     return receiver !== null ? `${receiver}.${node.name.text}` : null;
   }
   return null;
 }
 function hasNgFieldDirective(ref) {
-  if (!ts35.isClassDeclaration(ref.node)) {
+  if (!ts34.isClassDeclaration(ref.node)) {
     return false;
   }
-  const hasDirectProperty = ref.node.members.some((member) => ts35.isPropertyDeclaration(member) && ts35.isComputedPropertyName(member.name) && ts35.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective");
+  const hasDirectProperty = ref.node.members.some((member) => ts34.isPropertyDeclaration(member) && ts34.isComputedPropertyName(member.name) && ts34.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective");
   if (hasDirectProperty) {
     return true;
   }
   if (ref.node.name == null) {
     return false;
   }
-  const hasOnMergedDeclaration = ref.node.getSourceFile().statements.some((stmt) => ts35.isInterfaceDeclaration(stmt) && stmt.name.text === ref.node.name.text && stmt.members.some((member) => ts35.isPropertySignature(member) && ts35.isComputedPropertyName(member.name) && ts35.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective"));
+  const hasOnMergedDeclaration = ref.node.getSourceFile().statements.some((stmt) => ts34.isInterfaceDeclaration(stmt) && stmt.name.text === ref.node.name.text && stmt.members.some((member) => ts34.isPropertySignature(member) && ts34.isComputedPropertyName(member.name) && ts34.isIdentifier(member.name.expression) && member.name.expression.text === "\u0275NgFieldDirective"));
   return hasOnMergedDeclaration;
 }
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/type_check_file.js
 import { generateTypeCheckBlock } from "@angular/compiler";
-import ts36 from "typescript";
+import ts35 from "typescript";
 var TCB_FUNCTION_PREFIX = "_tcb";
 var TypeCheckFile = class extends Environment {
   fileName;
@@ -11273,7 +11117,7 @@ var TypeCheckFile = class extends Environment {
       return;
     }
     this.copiedSourceOriginPath = originPath;
-    this.contextFile = ts36.createSourceFile(this.contextFile.fileName, sourceFile.text, ts36.ScriptTarget.Latest, true);
+    this.contextFile = ts35.createSourceFile(this.contextFile.fileName, sourceFile.text, ts35.ScriptTarget.Latest, true);
   }
   setSourceContent(text) {
     this.sourceContent = text;
@@ -11285,7 +11129,7 @@ var TypeCheckFile = class extends Environment {
       // Type check block code affects code completion and fix suggestions.
       // We want to encourage single quotes for now, like we always did.
       shouldUseSingleQuotes: () => true
-    }), refEmitter, ts36.createSourceFile(compilerHost.getCanonicalFileName(fileName), "", ts36.ScriptTarget.Latest, true));
+    }), refEmitter, ts35.createSourceFile(compilerHost.getCanonicalFileName(fileName), "", ts35.ScriptTarget.Latest, true));
     this.fileName = fileName;
   }
   addTypeCheckBlock(ref, meta, domSchemaChecker, oobRecorder, genericContextBehavior, reflector) {
@@ -11302,10 +11146,10 @@ var TypeCheckFile = class extends Environment {
       if (importChanges.updatedImports.size > 0) {
         throw new Error("AssertionError: Expected no imports to be updated for a new type check file.");
       }
-      const printer = ts36.createPrinter();
+      const printer = ts35.createPrinter();
       const newImports = importChanges.newImports.get(this.contextFile.fileName);
       if (newImports !== void 0) {
-        source += newImports.map((i) => printer.printNode(ts36.EmitHint.Unspecified, i, this.contextFile)).join("\n");
+        source += newImports.map((i) => printer.printNode(ts35.EmitHint.Unspecified, i, this.contextFile)).join("\n");
       }
     }
     source += "\n";
@@ -11485,7 +11329,7 @@ var TypeCheckContextImpl = class {
    * Applies operations to a file.
    */
   executeOperations(targetSf, opsSourceSf, importManager) {
-    const printer = ts37.createPrinter({ omitTrailingSemicolon: true });
+    const printer = ts36.createPrinter({ omitTrailingSemicolon: true });
     const updates = this.opMap.get(opsSourceSf).map((op) => {
       return {
         pos: op.splitPoint,
@@ -11500,7 +11344,7 @@ var TypeCheckContextImpl = class {
       newImports.get(targetSf.fileName).forEach((newImport) => {
         updates.push({
           pos: 0,
-          text: printer.printNode(ts37.EmitHint.Unspecified, newImport, targetSf) + "\n"
+          text: printer.printNode(ts36.EmitHint.Unspecified, newImport, targetSf) + "\n"
         });
       });
     }
@@ -11511,7 +11355,7 @@ var TypeCheckContextImpl = class {
       updates.push({
         pos: oldBindings.getStart(),
         deletePos: oldBindings.getEnd(),
-        text: printer.printNode(ts37.EmitHint.Unspecified, newBindings, targetSf)
+        text: printer.printNode(ts36.EmitHint.Unspecified, newBindings, targetSf)
       });
     }
     const result = new MagicString(targetSf.text, { filename: targetSf.fileName });
@@ -11606,7 +11450,7 @@ var TypeCheckContextImpl = class {
     if (!fileData.shimData.has(shimPath)) {
       fileData.shimData.set(shimPath, {
         domSchemaChecker: new RegistryDomSchemaChecker(fileData.sourceManager),
-        oobRecorder: new OutOfBandDiagnosticRecorderImpl(fileData.sourceManager, (name) => this.compilerHost.getSourceFile(name, ts37.ScriptTarget.Latest)),
+        oobRecorder: new OutOfBandDiagnosticRecorderImpl(fileData.sourceManager, (name) => this.compilerHost.getSourceFile(name, ts36.ScriptTarget.Latest)),
         file: new TypeCheckFile(shimPath, this.config, this.refEmitter, this.compilerHost),
         data: /* @__PURE__ */ new Map(),
         shimDiagnostics: null
@@ -11634,7 +11478,7 @@ function getTemplateDiagnostics(parseErrors, templateId, sourceMapping) {
     if (span.start.offset === span.end.offset) {
       span.end.offset++;
     }
-    return makeTemplateDiagnostic(templateId, sourceMapping, span, ts37.DiagnosticCategory.Error, ngErrorCode(ErrorCode.TEMPLATE_PARSE_ERROR), error.msg);
+    return makeTemplateDiagnostic(templateId, sourceMapping, span, ts36.DiagnosticCategory.Error, ngErrorCode(ErrorCode.TEMPLATE_PARSE_ERROR), error.msg);
   });
 }
 var InlineTcbOp = class {
@@ -11691,212 +11535,6 @@ var TypeCtorOp = class {
     return generateInlineTypeCtor(emitEnv, this.ref.node, this.meta);
   }
 };
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/diagnostics.js
-import ts39 from "typescript";
-
-// packages/compiler-cli/src/ngtsc/util/src/module_scope.js
-import ts38 from "typescript";
-var moduleScopeCache = /* @__PURE__ */ new WeakMap();
-function getModuleScopeSymbols(sf) {
-  let symbols = moduleScopeCache.get(sf);
-  if (symbols !== void 0) {
-    return symbols;
-  }
-  symbols = /* @__PURE__ */ new Map();
-  const addLocal = (name, node) => {
-    if (name !== void 0 && !symbols.has(name.text)) {
-      symbols.set(name.text, { kind: "local", name: name.text, node });
-    }
-  };
-  for (const stmt of sf.statements) {
-    if (ts38.isImportDeclaration(stmt)) {
-      const clause = stmt.importClause;
-      if (clause === void 0 || !ts38.isStringLiteral(stmt.moduleSpecifier)) {
-        continue;
-      }
-      const moduleSpecifier = stmt.moduleSpecifier.text;
-      const clauseIsTypeOnly = clause.phaseModifier === ts38.SyntaxKind.TypeKeyword;
-      if (clause.name !== void 0) {
-        symbols.set(clause.name.text, {
-          kind: "import",
-          name: clause.name.text,
-          moduleSpecifier,
-          importedName: "default",
-          isTypeOnly: clauseIsTypeOnly,
-          node: clause.name
-        });
-      }
-      const bindings = clause.namedBindings;
-      if (bindings === void 0) {
-        continue;
-      }
-      if (ts38.isNamespaceImport(bindings)) {
-        symbols.set(bindings.name.text, {
-          kind: "import",
-          name: bindings.name.text,
-          moduleSpecifier,
-          importedName: null,
-          isTypeOnly: clauseIsTypeOnly,
-          node: bindings.name
-        });
-      } else {
-        for (const element of bindings.elements) {
-          symbols.set(element.name.text, {
-            kind: "import",
-            name: element.name.text,
-            moduleSpecifier,
-            importedName: (element.propertyName ?? element.name).text,
-            isTypeOnly: clauseIsTypeOnly || element.isTypeOnly,
-            node: element.name
-          });
-        }
-      }
-    } else if (ts38.isVariableStatement(stmt)) {
-      for (const decl of stmt.declarationList.declarations) {
-        forEachBindingName(decl.name, (id) => addLocal(id, decl));
-      }
-    } else if (ts38.isFunctionDeclaration(stmt) || ts38.isClassDeclaration(stmt) || ts38.isEnumDeclaration(stmt) || ts38.isImportEqualsDeclaration(stmt)) {
-      if (ts38.isImportEqualsDeclaration(stmt) && stmt.isTypeOnly) {
-        continue;
-      }
-      addLocal(stmt.name, stmt);
-    } else if (ts38.isModuleDeclaration(stmt) && ts38.isIdentifier(stmt.name)) {
-      if (stmt.body !== void 0 && isInstantiatedModuleBody(stmt.body)) {
-        addLocal(stmt.name, stmt);
-      }
-    }
-  }
-  moduleScopeCache.set(sf, symbols);
-  return symbols;
-}
-function forEachBindingName(name, fn) {
-  if (ts38.isIdentifier(name)) {
-    fn(name);
-    return;
-  }
-  for (const element of name.elements) {
-    if (!ts38.isOmittedExpression(element)) {
-      forEachBindingName(element.name, fn);
-    }
-  }
-}
-function isInstantiatedModuleBody(body) {
-  if (ts38.isModuleDeclaration(body)) {
-    return body.body !== void 0 && isInstantiatedModuleBody(body.body);
-  }
-  if (!ts38.isModuleBlock(body)) {
-    return false;
-  }
-  return body.statements.some((stmt) => !ts38.isInterfaceDeclaration(stmt) && !ts38.isTypeAliasDeclaration(stmt));
-}
-
-// packages/compiler-cli/src/ngtsc/typecheck/src/diagnostics.js
-function isAccessOnThis(text, start) {
-  return text.substring(start - 5, start) === "this." || text.substring(start - 7, start) === "(this).";
-}
-function shouldReportDiagnostic(diagnostic) {
-  const { code } = diagnostic;
-  if (code === 6133) {
-    return false;
-  } else if (code === 6199) {
-    return false;
-  } else if (code === 2695) {
-    return false;
-  } else if (code === 7006) {
-    return false;
-  } else if (code === 2341) {
-    if (diagnostic.file !== void 0 && diagnostic.start !== void 0) {
-      if (isAccessOnThis(diagnostic.file.text, diagnostic.start)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-function translateDiagnostic(diagnostic, resolver) {
-  if (diagnostic.file === void 0 || diagnostic.start === void 0) {
-    return null;
-  }
-  const fullMapping = getSourceMapping(
-    diagnostic.file,
-    diagnostic.start,
-    resolver,
-    /*isDiagnosticsRequest*/
-    true
-  );
-  if (fullMapping === null) {
-    return null;
-  }
-  const { sourceLocation, sourceMapping: templateSourceMapping, span } = fullMapping;
-  return makeTemplateDiagnostic(sourceLocation.id, templateSourceMapping, span, diagnostic.category, diagnostic.code, diagnostic.messageText, void 0, diagnostic.reportsDeprecated !== void 0 ? {
-    reportsDeprecated: diagnostic.reportsDeprecated,
-    relatedMessages: diagnostic.relatedInformation
-  } : void 0);
-}
-var PROPERTY_DOES_NOT_EXIST_CODES = /* @__PURE__ */ new Set([
-  2339,
-  2551
-]);
-var IGNORED_GLOBAL_LIBS = /(^|[\\/])lib\.(dom|webworker|scripthost)[^\\/]*\.d\.ts$/;
-function getExposeSymbolSuggestion(tsDiagnostic, componentFile, typeChecker) {
-  const { file, start, length } = tsDiagnostic;
-  if (!PROPERTY_DOES_NOT_EXIST_CODES.has(tsDiagnostic.code) || file === void 0 || start === void 0 || length === void 0 || !isAccessOnThis(file.text, start)) {
-    return null;
-  }
-  const name = file.text.substring(start, start + length);
-  const origin = findSymbolOrigin(name, componentFile, typeChecker);
-  if (origin === null) {
-    return null;
-  }
-  return `'${name}' is ${origin}, but template expressions can only read members of the class. To use it in the template, add it to the class, e.g. 'protected readonly ${name} = ${name};'.`;
-}
-function addExposeSymbolSuggestion(templateDiagnostic, tsDiagnostic, componentFile, typeChecker) {
-  const suggestion = getExposeSymbolSuggestion(tsDiagnostic, componentFile, typeChecker);
-  if (suggestion === null) {
-    return templateDiagnostic;
-  }
-  const messageText = templateDiagnostic.messageText;
-  templateDiagnostic.messageText = typeof messageText === "string" ? `${messageText} ${suggestion}` : { ...messageText, messageText: `${messageText.messageText} ${suggestion}` };
-  return templateDiagnostic;
-}
-function findSymbolOrigin(name, componentFile, typeChecker) {
-  const moduleSymbol = getModuleScopeSymbols(componentFile).get(name);
-  if (moduleSymbol !== void 0) {
-    if (moduleSymbol.kind === "import") {
-      return moduleSymbol.isTypeOnly || !isValueImport(moduleSymbol.node, typeChecker) ? null : "imported in this file";
-    }
-    return "declared in this file";
-  }
-  const globalSymbol = typeChecker.resolveName(
-    name,
-    /* location */
-    void 0,
-    ts39.SymbolFlags.Value,
-    /* excludeGlobals */
-    false
-  );
-  const declarations = globalSymbol?.declarations;
-  if (declarations === void 0 || declarations.length === 0 || declarations.every((decl) => IGNORED_GLOBAL_LIBS.test(decl.getSourceFile().fileName))) {
-    return null;
-  }
-  return "a global";
-}
-function isValueImport(name, typeChecker) {
-  let symbol;
-  try {
-    symbol = typeChecker.getSymbolAtLocation(name);
-  } catch {
-    return true;
-  }
-  if (symbol === void 0) {
-    return true;
-  }
-  if (symbol.flags & ts39.SymbolFlags.Alias) {
-    symbol = typeChecker.getAliasedSymbol(symbol);
-  }
-  return symbol.declarations === void 0 || (symbol.flags & ts39.SymbolFlags.Value) !== 0;
-}
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/source.js
 import { ParseLocation as ParseLocation2, ParseSourceSpan as ParseSourceSpan3 } from "@angular/compiler";
@@ -12031,7 +11669,7 @@ var TypeCheckableDirectiveMetaAdapter = class {
     };
   }
   getNgModule() {
-    if (ts40.isClassDeclaration(this.meta.ref.node)) {
+    if (ts37.isClassDeclaration(this.meta.ref.node)) {
       const scope = this.componentScopeReader.getScopeForComponent(this.meta.ref.node);
       if (scope === null || scope.kind !== ComponentScopeKind.NgModule) {
         return null;
@@ -12041,7 +11679,7 @@ var TypeCheckableDirectiveMetaAdapter = class {
     return null;
   }
   getReferenceTargetNode() {
-    return ts40.isClassDeclaration(this.meta.ref.node) ? this.meta.ref.node : null;
+    return ts37.isClassDeclaration(this.meta.ref.node) ? this.meta.ref.node : null;
   }
   get selector() {
     return this.meta.selector;
@@ -12243,7 +11881,7 @@ var TemplateTypeCheckerImpl = class {
       const tsSymbol2 = this.getTsSymbolOfReference(symbol.target, typeChecker);
       if (tsSymbol2)
         return tsSymbol2;
-      if (ts40.isCallExpression(node)) {
+      if (ts37.isCallExpression(node)) {
         return null;
       }
     }
@@ -12253,11 +11891,11 @@ var TemplateTypeCheckerImpl = class {
         return type.getSymbol() || null;
     }
     let tsSymbol;
-    if (ts40.isPropertyAccessExpression(node)) {
+    if (ts37.isPropertyAccessExpression(node)) {
       tsSymbol = typeChecker.getSymbolAtLocation(node.name);
-    } else if (ts40.isCallExpression(node)) {
+    } else if (ts37.isCallExpression(node)) {
       tsSymbol = typeChecker.getSymbolAtLocation(node.expression);
-    } else if (ts40.isElementAccessExpression(node) && ts40.isStringLiteral(node.argumentExpression)) {
+    } else if (ts37.isElementAccessExpression(node) && ts37.isStringLiteral(node.argumentExpression)) {
       const type = typeChecker.getTypeAtLocation(node.expression);
       tsSymbol = typeChecker.getPropertyOfType(type, node.argumentExpression.text);
     } else {
@@ -12267,7 +11905,7 @@ var TemplateTypeCheckerImpl = class {
       let type = typeChecker.getTypeAtLocation(node);
       tsSymbol = type.aliasSymbol ?? type.symbol;
     }
-    if (tsSymbol === void 0 && ts40.isIdentifier(node) && node.text.startsWith("_t")) {
+    if (tsSymbol === void 0 && ts37.isIdentifier(node) && node.text.startsWith("_t")) {
       let type = typeChecker.getTypeAtLocation(node);
       tsSymbol = type.aliasSymbol ?? type.symbol;
     }
@@ -12283,14 +11921,14 @@ var TemplateTypeCheckerImpl = class {
     }
     const visit2 = (node) => {
       if (node.pos <= target.position && target.position < node.end) {
-        if (ts40.isClassDeclaration(node)) {
+        if (ts37.isClassDeclaration(node)) {
           return node;
         }
-        return ts40.forEachChild(node, visit2) ?? null;
+        return ts37.forEachChild(node, visit2) ?? null;
       }
       return null;
     };
-    const classDecl = ts40.forEachChild(sf, visit2) ?? null;
+    const classDecl = ts37.forEachChild(sf, visit2) ?? null;
     if (!classDecl) {
       return null;
     }
@@ -12417,10 +12055,10 @@ var TemplateTypeCheckerImpl = class {
     }
     const ranges = [];
     const visit2 = (node) => {
-      if (ts40.isInterfaceDeclaration(node)) {
+      if (ts37.isInterfaceDeclaration(node)) {
         return;
       }
-      if (ts40.isFunctionDeclaration(node)) {
+      if (ts37.isFunctionDeclaration(node)) {
         if (node.name !== void 0) {
           const name = node.name.text;
           if (name.startsWith(TCB_FUNCTION_PREFIX)) {
@@ -12429,9 +12067,9 @@ var TemplateTypeCheckerImpl = class {
           }
         }
       }
-      ts40.forEachChild(node, visit2);
+      ts37.forEachChild(node, visit2);
     };
-    ts40.forEachChild(sf, visit2);
+    ts37.forEachChild(sf, visit2);
     this.generatedRangeCache.set(sf, ranges);
     return ranges;
   }
@@ -13305,11 +12943,11 @@ function getClassDeclFromSymbol(symbol, checker) {
   if (decl === void 0) {
     return null;
   }
-  if (ts40.isExportAssignment(decl)) {
+  if (ts37.isExportAssignment(decl)) {
     const symbol2 = checker.getTypeAtLocation(decl.expression).getSymbol();
     return getClassDeclFromSymbol(symbol2, checker);
   }
-  if (ts40.isExportSpecifier(decl)) {
+  if (ts37.isExportSpecifier(decl)) {
     const symbol2 = checker.getTypeAtLocation(decl).getSymbol();
     return getClassDeclFromSymbol(symbol2, checker);
   }
@@ -13342,7 +12980,7 @@ function getTheElementTagDeprecatedSuggestionDiagnostics(shimPath, program, file
     const nodeType = typeChecker.getTypeAtLocation(diagNode);
     const nodeSymbolDeclarations = nodeType.getSymbol()?.declarations;
     const decl = nodeSymbolDeclarations !== void 0 && nodeSymbolDeclarations.length > 0 ? nodeSymbolDeclarations[0] : void 0;
-    if (decl === void 0 || !ts40.isClassDeclaration(decl)) {
+    if (decl === void 0 || !ts37.isClassDeclaration(decl)) {
       continue;
     }
     const directiveForDiagnostic = templateTypeChecker.getDirectiveMetadata(decl);
@@ -13362,7 +13000,7 @@ function getTheElementTagDeprecatedSuggestionDiagnostics(shimPath, program, file
     if (decl === void 0) {
       continue;
     }
-    if (!ts40.isClassDeclaration(decl)) {
+    if (!ts37.isClassDeclaration(decl)) {
       continue;
     }
     const diagnostic = nodeToDiag.get(decl);
@@ -13500,7 +13138,7 @@ function checkCustomElementSelectorForErrors(selector) {
 
 // packages/compiler-cli/src/ngtsc/annotations/component/src/foreign_component.js
 import { BindingType as BindingType2, TmplAstContentBlock, TmplAstElement as TmplAstElement2, TmplAstRecursiveVisitor, tmplAstVisitAll as tmplAstVisitAll2 } from "@angular/compiler";
-import ts41 from "typescript";
+import ts38 from "typescript";
 var CHILDREN = "children";
 function analyzeForeignComponentFeatures(template, foreignMatcher) {
   const analyzer = new ForeignComponentFeatureAnalyzer(foreignMatcher, template.sourceMapping);
@@ -13538,13 +13176,13 @@ var ForeignComponentFeatureAnalyzer = class extends TmplAstRecursiveVisitor {
   }
   validateForeignComponent(element) {
     if (element.outputs.length > 0) {
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, element.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_UNSUPPORTED_BINDING), "Foreign components do not support event bindings."));
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, element.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_UNSUPPORTED_BINDING), "Foreign components do not support event bindings."));
     }
     if (element.references.length > 0) {
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, element.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_UNSUPPORTED_BINDING), "Foreign components do not support references."));
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, element.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_UNSUPPORTED_BINDING), "Foreign components do not support references."));
     }
     if (element.inputs.some((input) => input.type !== BindingType2.Property)) {
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, element.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_UNSUPPORTED_BINDING), "Foreign components only support static attributes and property bindings."));
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, element.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_UNSUPPORTED_BINDING), "Foreign components only support static attributes and property bindings."));
     }
     const childrenInput = element.inputs.find((input) => input.type === BindingType2.Property && input.name === CHILDREN);
     const childrenAttr = element.attributes.find((attr) => attr.name === CHILDREN);
@@ -13556,7 +13194,7 @@ var ForeignComponentFeatureAnalyzer = class extends TmplAstRecursiveVisitor {
     if (firstChild === void 0) {
       return;
     }
-    this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, conflictingSource.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_CONTENT_AND_PROPERTY), `A foreign component cannot have both a '${CHILDREN}' property and child nodes.`, [
+    this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, conflictingSource.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_CONTENT_AND_PROPERTY), `A foreign component cannot have both a '${CHILDREN}' property and child nodes.`, [
       {
         text: "Child nodes are defined here.",
         start: firstChild.sourceSpan.start.offset,
@@ -13640,7 +13278,7 @@ var ForeignComponentFeatureAnalyzer = class extends TmplAstRecursiveVisitor {
     if (this.parentNodeIsForeignComponent()) {
       this.validateContentBlock(block);
     } else {
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.INVALID_CONTENT_PLACEMENT), "@content blocks are only valid as direct children of foreign components."));
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.INVALID_CONTENT_PLACEMENT), "@content blocks are only valid as direct children of foreign components."));
     }
     const prevParent = this.currentParent;
     this.currentParent = block;
@@ -13656,7 +13294,7 @@ var ForeignComponentFeatureAnalyzer = class extends TmplAstRecursiveVisitor {
     }
     if (seen.has(block.name)) {
       const firstDecl = seen.get(block.name);
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_CONTENT_DECLARATION), `A @content block with the name '${block.name}' has already been defined for this component.`, [
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_CONTENT_DECLARATION), `A @content block with the name '${block.name}' has already been defined for this component.`, [
         {
           text: `The @content block '${block.name}' was first defined here.`,
           start: firstDecl.sourceSpan.start.offset,
@@ -13670,7 +13308,7 @@ var ForeignComponentFeatureAnalyzer = class extends TmplAstRecursiveVisitor {
     const conflictAttr = parent.attributes.find((attr) => attr.name === block.name);
     const conflict = conflictInput ?? conflictAttr;
     if (conflict !== void 0) {
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_CONTENT_AND_PROPERTY), `A @content block with the name '${block.name}' conflicts with a property on the parent component.`, [
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.CONFLICTING_CONTENT_AND_PROPERTY), `A @content block with the name '${block.name}' conflicts with a property on the parent component.`, [
         {
           text: `The property '${block.name}' is defined here.`,
           start: conflict.sourceSpan.start.offset,
@@ -13679,7 +13317,7 @@ var ForeignComponentFeatureAnalyzer = class extends TmplAstRecursiveVisitor {
       ]));
     }
     if (block.name === CHILDREN && block.variables.length === 0) {
-      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts41.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_CONTENT_UNNECESSARY_FOR_CHILDREN), `Defining a @content (${CHILDREN}) block with no parameters is unnecessary. Pass children as direct nested content of the foreign component instead.`));
+      this.diagnostics.push(makeTemplateDiagnostic("", this.sourceMapping, block.sourceSpan, ts38.DiagnosticCategory.Error, ngErrorCode(ErrorCode.FOREIGN_COMPONENT_CONTENT_UNNECESSARY_FOR_CHILDREN), `Defining a @content (${CHILDREN}) block with no parameters is unnecessary. Pass children as direct nested content of the foreign component instead.`));
     }
   }
 };
@@ -13717,7 +13355,7 @@ var ComponentSymbol = class _ComponentSymbol extends DirectiveSymbol {
 };
 
 // packages/compiler-cli/src/ngtsc/annotations/component/src/util.js
-import ts42 from "typescript";
+import ts39 from "typescript";
 function collectLegacyAnimationNames(value, legacyAnimationTriggerNames) {
   if (value instanceof Map) {
     const name = value.get("name");
@@ -13760,9 +13398,9 @@ function validateAndFlattenComponentImports(imports, expr, isDeferred) {
       importsByBlock = /* @__PURE__ */ new Map();
       for (const [blockName, blockValue] of imports.entries()) {
         let propExpr = expr;
-        if (ts42.isObjectLiteralExpression(expr)) {
-          const prop = expr.properties.find((p) => ts42.isPropertyAssignment(p) && (ts42.isIdentifier(p.name) || ts42.isStringLiteral(p.name)) && p.name.text === blockName);
-          if (prop && ts42.isPropertyAssignment(prop)) {
+        if (ts39.isObjectLiteralExpression(expr)) {
+          const prop = expr.properties.find((p) => ts39.isPropertyAssignment(p) && (ts39.isIdentifier(p.name) || ts39.isStringLiteral(p.name)) && p.name.text === blockName);
+          if (prop && ts39.isPropertyAssignment(prop)) {
             propExpr = prop.initializer;
           }
         }
@@ -13796,7 +13434,7 @@ function validateAndFlattenComponentImports(imports, expr, isDeferred) {
   for (let i = 0; i < imports.length; i++) {
     const ref = imports[i];
     let refExpr = expr;
-    if (ts42.isArrayLiteralExpression(expr) && expr.elements.length === imports.length && !expr.elements.some(ts42.isSpreadAssignment)) {
+    if (ts39.isArrayLiteralExpression(expr) && expr.elements.length === imports.length && !expr.elements.some(ts39.isSpreadAssignment)) {
       refExpr = expr.elements[i];
     }
     if (Array.isArray(ref)) {
@@ -13826,18 +13464,18 @@ function extractForeignImportsFromAst(expr) {
   const foreignImports = [];
   const diagnostics = [];
   const unwrappedExpr = unwrapExpression(expr);
-  if (!ts42.isArrayLiteralExpression(unwrappedExpr)) {
+  if (!ts39.isArrayLiteralExpression(unwrappedExpr)) {
     diagnostics.push(makeDiagnostic(ErrorCode.VALUE_HAS_WRONG_TYPE, expr, `'foreignImports' must be an array of foreign imports, e.g. 'foreignImports: [myImport(MyComponent)]'.`));
     return { foreignImports, diagnostics };
   }
   for (const element of unwrappedExpr.elements) {
     const unwrappedEl = unwrapExpression(element);
-    if (!ts42.isCallExpression(unwrappedEl)) {
+    if (!ts39.isCallExpression(unwrappedEl)) {
       diagnostics.push(makeDiagnostic(ErrorCode.VALUE_HAS_WRONG_TYPE, element, `Each foreign import must be a call expression, e.g. 'myImport(MyComponent)'.`));
       continue;
     }
     const callee = unwrapExpression(unwrappedEl.expression);
-    if (!ts42.isIdentifier(callee)) {
+    if (!ts39.isIdentifier(callee)) {
       diagnostics.push(makeDiagnostic(ErrorCode.VALUE_HAS_WRONG_TYPE, unwrappedEl.expression, `The foreign import function must be a simple identifier, e.g. 'myImport(MyComponent)'.`));
       continue;
     }
@@ -13846,7 +13484,7 @@ function extractForeignImportsFromAst(expr) {
       continue;
     }
     const arg = unwrapExpression(unwrappedEl.arguments[0]);
-    if (!ts42.isIdentifier(arg)) {
+    if (!ts39.isIdentifier(arg)) {
       diagnostics.push(makeDiagnostic(ErrorCode.VALUE_HAS_WRONG_TYPE, unwrappedEl.arguments[0], `The component reference passed to the foreign import must be a simple identifier, e.g. 'myImport(MyComponent)'.`));
       continue;
     }
@@ -14257,7 +13895,7 @@ var ComponentDecoratorHandler = class {
       path: absoluteFrom(template.declaration.resolvedTemplateUrl),
       node: template.sourceMapping.node
     };
-    const relativeTemplatePath = getProjectRelativePath(templateResource.path ?? ts43.getOriginalNode(node).getSourceFile().fileName, this.rootDirs, this.compilerHost);
+    const relativeTemplatePath = getProjectRelativePath(templateResource.path ?? ts40.getOriginalNode(node).getSourceFile().fileName, this.rootDirs, this.compilerHost);
     const foreignMatcher = createForeignComponentMatcher(foreignImports);
     const foreignComponentDiagnostics = analyzeForeignComponentFeatures(template, foreignMatcher);
     if (foreignComponentDiagnostics.length > 0) {
@@ -14280,7 +13918,7 @@ var ComponentDecoratorHandler = class {
           externalStyles.push(resourceUrl);
           continue;
         }
-        if (styleUrl.source === 2 && ts43.isStringLiteralLike(styleUrl.expression)) {
+        if (styleUrl.source === 2 && ts40.isStringLiteralLike(styleUrl.expression)) {
           styleResources.add({
             path: absoluteFrom(resourceUrl),
             node: styleUrl.expression
@@ -14340,21 +13978,21 @@ var ComponentDecoratorHandler = class {
     let explicitlyDeferredTypes = null;
     let explicitlyDeferredTypesByBlock = null;
     if (metadata.isStandalone && rawDeferredImports !== null) {
-      if (ts43.isObjectLiteralExpression(rawDeferredImports)) {
+      if (ts40.isObjectLiteralExpression(rawDeferredImports)) {
         explicitlyDeferredTypesByBlock = /* @__PURE__ */ new Map();
         for (const property of rawDeferredImports.properties) {
-          if (!ts43.isPropertyAssignment(property)) {
+          if (!ts40.isPropertyAssignment(property)) {
             continue;
           }
           let blockName = null;
-          if (ts43.isIdentifier(property.name) || ts43.isStringLiteral(property.name)) {
+          if (ts40.isIdentifier(property.name) || ts40.isStringLiteral(property.name)) {
             blockName = property.name.text;
           }
           if (blockName === null) {
             continue;
           }
           const initializer = property.initializer;
-          if (ts43.isArrayLiteralExpression(initializer)) {
+          if (ts40.isArrayLiteralExpression(initializer)) {
             const blockDeps = this.collectExplicitlyDeferredSymbols(node, initializer);
             explicitlyDeferredTypesByBlock.set(blockName, blockDeps);
             explicitlyDeferredTypes ??= [];
@@ -14535,7 +14173,7 @@ var ComponentDecoratorHandler = class {
     return null;
   }
   typeCheck(ctx, node, meta) {
-    if (!ts43.isClassDeclaration(node) || meta.isPoisoned && !this.usePoisonedData) {
+    if (!ts40.isClassDeclaration(node) || meta.isPoisoned && !this.usePoisonedData) {
       return;
     }
     const ref = new Reference(node);
@@ -15102,7 +14740,7 @@ var ComponentDecoratorHandler = class {
     const explicitlyDeferredTypes = [];
     for (const element of rawDeferredImports.elements) {
       const node = tryUnwrapForwardRef(element, this.reflector) || element;
-      if (!ts43.isIdentifier(node)) {
+      if (!ts40.isIdentifier(node)) {
         continue;
       }
       const imp = this.reflector.getImportOfIdentifier(node);
@@ -15153,7 +14791,7 @@ var ComponentDecoratorHandler = class {
     }
     return analysis.foreignImports.map((foreignMeta) => {
       const { name, rawExpression } = foreignMeta;
-      ts43.setEmitFlags(rawExpression, ts43.EmitFlags.NoComments | ts43.EmitFlags.NoNestedComments);
+      ts40.setEmitFlags(rawExpression, ts40.EmitFlags.NoComments | ts40.EmitFlags.NoNestedComments);
       return {
         name,
         component: new o4.WrappedNodeExpr(rawExpression)
@@ -15240,23 +14878,23 @@ var ComponentDecoratorHandler = class {
       }
     }
     if (analysisData.meta.isStandalone) {
-      if (analysisData.rawImports !== null && ts43.isArrayLiteralExpression(analysisData.rawImports)) {
+      if (analysisData.rawImports !== null && ts40.isArrayLiteralExpression(analysisData.rawImports)) {
         for (const element of analysisData.rawImports.elements) {
           this.registerDeferrableCandidate(componentClassDecl, element, false, allDeferredDecls, eagerlyUsedDecls, resolutionData);
         }
       }
       if (analysisData.rawDeferredImports !== null) {
-        if (ts43.isArrayLiteralExpression(analysisData.rawDeferredImports)) {
+        if (ts40.isArrayLiteralExpression(analysisData.rawDeferredImports)) {
           for (const element of analysisData.rawDeferredImports.elements) {
             this.registerDeferrableCandidate(componentClassDecl, element, false, allDeferredDecls, eagerlyUsedDecls, resolutionData);
           }
-        } else if (ts43.isObjectLiteralExpression(analysisData.rawDeferredImports)) {
+        } else if (ts40.isObjectLiteralExpression(analysisData.rawDeferredImports)) {
           for (const property of analysisData.rawDeferredImports.properties) {
-            if (!ts43.isPropertyAssignment(property)) {
+            if (!ts40.isPropertyAssignment(property)) {
               continue;
             }
             const initializer = property.initializer;
-            if (ts43.isArrayLiteralExpression(initializer)) {
+            if (ts40.isArrayLiteralExpression(initializer)) {
               for (const element of initializer.elements) {
                 this.registerDeferrableCandidate(componentClassDecl, element, false, allDeferredDecls, eagerlyUsedDecls, resolutionData);
               }
@@ -15278,7 +14916,7 @@ var ComponentDecoratorHandler = class {
    */
   registerDeferrableCandidate(componentClassDecl, element, isDeferredImport, allDeferredDecls, eagerlyUsedDecls, resolutionData) {
     const node = tryUnwrapForwardRef(element, this.reflector) || element;
-    if (!ts43.isIdentifier(node)) {
+    if (!ts40.isIdentifier(node)) {
       return;
     }
     const imp = this.reflector.getImportOfIdentifier(node);
@@ -15404,7 +15042,7 @@ function isDefaultImport(node) {
 
 // packages/compiler-cli/src/ngtsc/annotations/src/injectable.js
 import { compileClassMetadata as compileClassMetadata3, compileDeclareClassMetadata as compileDeclareClassMetadata3, compileDeclareInjectableFromMetadata, compileInjectable, createMayBeForwardRefExpression as createMayBeForwardRefExpression3, FactoryTarget as FactoryTarget4, LiteralExpr as LiteralExpr2, WrappedNodeExpr as WrappedNodeExpr10 } from "@angular/compiler";
-import ts44 from "typescript";
+import ts41 from "typescript";
 var InjectableDecoratorHandler = class {
   reflector;
   evaluator;
@@ -15527,7 +15165,7 @@ function extractInjectableMetadata(clazz, decorator, reflector) {
     };
   } else if (decorator.args.length === 1) {
     const metaNode = decorator.args[0];
-    if (!ts44.isObjectLiteralExpression(metaNode)) {
+    if (!ts41.isObjectLiteralExpression(metaNode)) {
       throw new FatalDiagnosticError(ErrorCode.DECORATOR_ARG_NOT_LITERAL, metaNode, `@Injectable argument must be an object literal`);
     }
     const meta = reflectObjectLiteral(metaNode);
@@ -15539,7 +15177,7 @@ function extractInjectableMetadata(clazz, decorator, reflector) {
     let deps = void 0;
     if ((meta.has("useClass") || meta.has("useFactory")) && meta.has("deps")) {
       const depsExpr = meta.get("deps");
-      if (!ts44.isArrayLiteralExpression(depsExpr)) {
+      if (!ts41.isArrayLiteralExpression(depsExpr)) {
         throw new FatalDiagnosticError(ErrorCode.VALUE_NOT_LITERAL, depsExpr, `@Injectable deps metadata must be an inline array`);
       }
       deps = depsExpr.elements.map((dep) => getDep(dep, reflector));
@@ -15628,12 +15266,12 @@ function getDep(dep, reflector) {
     }
     return true;
   }
-  if (ts44.isArrayLiteralExpression(dep)) {
+  if (ts41.isArrayLiteralExpression(dep)) {
     dep.elements.forEach((el) => {
       let isDecorator = false;
-      if (ts44.isIdentifier(el)) {
+      if (ts41.isIdentifier(el)) {
         isDecorator = maybeUpdateDecorator(el, reflector);
-      } else if (ts44.isNewExpression(el) && ts44.isIdentifier(el.expression)) {
+      } else if (ts41.isNewExpression(el) && ts41.isIdentifier(el.expression)) {
         const token = el.arguments && el.arguments.length > 0 && el.arguments[0] || void 0;
         isDecorator = maybeUpdateDecorator(el.expression, reflector, token);
       }
@@ -15647,7 +15285,7 @@ function getDep(dep, reflector) {
 
 // packages/compiler-cli/src/ngtsc/annotations/src/pipe.js
 import { compileClassMetadata as compileClassMetadata4, compileDeclareClassMetadata as compileDeclareClassMetadata4, compileDeclarePipeFromMetadata, compilePipeFromMetadata, FactoryTarget as FactoryTarget5 } from "@angular/compiler";
-import ts45 from "typescript";
+import ts42 from "typescript";
 var PipeSymbol = class _PipeSymbol extends SemanticSymbol {
   name;
   constructor(decl, name) {
@@ -15708,14 +15346,14 @@ var PipeDecoratorHandler = class {
     }
     const meta = decorator.args.length === 0 || // TODO(crisbeto): temporary for testing until we've changed
     // the pipe public API not to require a name.
-    ts45.isNonNullExpression(decorator.args[0]) && decorator.args[0].expression.kind === ts45.SyntaxKind.NullKeyword ? null : unwrapExpression(decorator.args[0]);
+    ts42.isNonNullExpression(decorator.args[0]) && decorator.args[0].expression.kind === ts42.SyntaxKind.NullKeyword ? null : unwrapExpression(decorator.args[0]);
     let pipeName = null;
     let pipeNameExpr = null;
     let pure = true;
     let isStandalone = this.implicitStandaloneValue;
     let diagnostics;
     if (meta !== null) {
-      if (!ts45.isObjectLiteralExpression(meta)) {
+      if (!ts42.isObjectLiteralExpression(meta)) {
         throw new FatalDiagnosticError(ErrorCode.DECORATOR_ARG_NOT_LITERAL, meta, "@Pipe must have a literal argument");
       }
       const pipe = reflectObjectLiteral(meta);
@@ -15845,12 +15483,12 @@ var PipeDecoratorHandler = class {
 };
 
 // packages/compiler-cli/src/ngtsc/transform/jit/src/initializer_api_transforms/transform.js
-import ts48 from "typescript";
+import ts45 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/transform/jit/src/initializer_api_transforms/transform_api.js
-import ts46 from "typescript";
+import ts43 from "typescript";
 function createSyntheticAngularCoreDecoratorAccess(factory, importManager, ngClassDecorator, sourceFile, decoratorName) {
-  const classDecoratorIdentifier = ts46.isIdentifier(ngClassDecorator.identifier) ? ngClassDecorator.identifier : ngClassDecorator.identifier.expression;
+  const classDecoratorIdentifier = ts43.isIdentifier(ngClassDecorator.identifier) ? ngClassDecorator.identifier : ngClassDecorator.identifier.expression;
   return factory.createPropertyAccessExpression(
     importManager.addImport({
       exportModuleSpecifier: "@angular/core",
@@ -15860,11 +15498,11 @@ function createSyntheticAngularCoreDecoratorAccess(factory, importManager, ngCla
     // The synthetic identifier may be checked later by the downlevel decorators
     // transform to resolve to an Angular import using `getSymbolAtLocation`. We trick
     // the transform to think it's not synthetic and comes from Angular core.
-    ts46.setOriginalNode(factory.createIdentifier(decoratorName), classDecoratorIdentifier)
+    ts43.setOriginalNode(factory.createIdentifier(decoratorName), classDecoratorIdentifier)
   );
 }
 function castAsAny(factory, expr) {
-  return factory.createAsExpression(expr, factory.createKeywordTypeNode(ts46.SyntaxKind.AnyKeyword));
+  return factory.createAsExpression(expr, factory.createKeywordTypeNode(ts43.SyntaxKind.AnyKeyword));
 }
 
 // packages/compiler-cli/src/ngtsc/transform/jit/src/initializer_api_transforms/input_function.js
@@ -15891,7 +15529,7 @@ var signalInputsTransform = (member, sourceFile, host, factory, importTracker, i
 };
 
 // packages/compiler-cli/src/ngtsc/transform/jit/src/initializer_api_transforms/model_function.js
-import ts47 from "typescript";
+import ts44 from "typescript";
 var signalModelTransform = (member, sourceFile, host, factory, importTracker, importManager, classDecorator, isCore) => {
   if (host.getDecoratorsOfDeclaration(member.node)?.some((d) => {
     return isAngularDecorator2(d, "Input", isCore) || isAngularDecorator2(d, "Output", isCore);
@@ -15912,7 +15550,7 @@ var signalModelTransform = (member, sourceFile, host, factory, importTracker, im
     // Config is cast to `any` because `isSignal` will be private, and in case this
     // transform is used directly as a pre-compilation step, the decorator should
     // not fail. It is already validated now due to us parsing the input metadata.
-    factory.createAsExpression(inputConfig, factory.createKeywordTypeNode(ts47.SyntaxKind.AnyKeyword)),
+    factory.createAsExpression(inputConfig, factory.createKeywordTypeNode(ts44.SyntaxKind.AnyKeyword)),
     classDecorator,
     factory,
     sourceFile,
@@ -15987,21 +15625,21 @@ function getInitializerApiJitTransform(host, importTracker, isCore, shouldTransf
   return (ctx) => {
     return (sourceFile) => {
       const importManager = new ImportManager();
-      sourceFile = ts48.visitNode(sourceFile, createTransformVisitor(ctx, host, importManager, importTracker, isCore, shouldTransformClass), ts48.isSourceFile);
+      sourceFile = ts45.visitNode(sourceFile, createTransformVisitor(ctx, host, importManager, importTracker, isCore, shouldTransformClass), ts45.isSourceFile);
       return importManager.transformTsFile(ctx, sourceFile);
     };
   };
 }
 function createTransformVisitor(ctx, host, importManager, importTracker, isCore, shouldTransformClass) {
   const visitor = (node) => {
-    if (ts48.isClassDeclaration(node) && node.name !== void 0) {
-      const originalNode = ts48.getOriginalNode(node, ts48.isClassDeclaration);
+    if (ts45.isClassDeclaration(node) && node.name !== void 0) {
+      const originalNode = ts45.getOriginalNode(node, ts45.isClassDeclaration);
       const angularDecorator = host.getDecoratorsOfDeclaration(originalNode)?.find((d) => decoratorsWithInputs.some((name) => isAngularDecorator2(d, name, isCore)));
       if (angularDecorator !== void 0 && (shouldTransformClass === void 0 || shouldTransformClass(node))) {
         let hasChanged = false;
         const sourceFile = originalNode.getSourceFile();
         const members = node.members.map((memberNode) => {
-          if (!ts48.isPropertyDeclaration(memberNode)) {
+          if (!ts45.isPropertyDeclaration(memberNode)) {
             return memberNode;
           }
           const member = reflectClassMember(memberNode);
@@ -16022,7 +15660,7 @@ function createTransformVisitor(ctx, host, importManager, importTracker, isCore,
         }
       }
     }
-    return ts48.visitEachChild(node, visitor, ctx);
+    return ts45.visitEachChild(node, visitor, ctx);
   };
   return visitor;
 }
@@ -16127,4 +15765,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-5PRF5SIB.js.map
+//# sourceMappingURL=chunk-KRHVZXBQ.js.map

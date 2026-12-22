@@ -145,7 +145,7 @@ var ErrorCode;
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.2+sha-3b25f04";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.2+sha-e978db6";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
@@ -5839,23 +5839,395 @@ function isHostBindingsBlockGuard(node) {
   return ts29.forEachTrailingCommentRange(text, expr.expression.getEnd(), (pos, end, kind) => kind === ts29.SyntaxKind.MultiLineCommentTrivia && text.substring(pos + 2, end - 2) === HOST_BINDING_GUARD_COMMENT_TEXT) || false;
 }
 
+// packages/compiler-cli/src/ngtsc/typecheck/src/diagnostics.js
+import ts32 from "typescript";
+
+// packages/compiler-cli/src/ngtsc/util/src/module_scope.js
+import ts30 from "typescript";
+var moduleScopeCache = /* @__PURE__ */ new WeakMap();
+function getModuleScopeSymbols(sf) {
+  let symbols = moduleScopeCache.get(sf);
+  if (symbols !== void 0) {
+    return symbols;
+  }
+  symbols = /* @__PURE__ */ new Map();
+  const addLocal = (name, node) => {
+    if (name !== void 0 && !symbols.has(name.text)) {
+      symbols.set(name.text, { kind: "local", name: name.text, node });
+    }
+  };
+  for (const stmt of sf.statements) {
+    if (ts30.isImportDeclaration(stmt)) {
+      const clause = stmt.importClause;
+      if (clause === void 0 || !ts30.isStringLiteral(stmt.moduleSpecifier)) {
+        continue;
+      }
+      const moduleSpecifier = stmt.moduleSpecifier.text;
+      const clauseIsTypeOnly = clause.phaseModifier === ts30.SyntaxKind.TypeKeyword;
+      if (clause.name !== void 0) {
+        symbols.set(clause.name.text, {
+          kind: "import",
+          name: clause.name.text,
+          moduleSpecifier,
+          importedName: "default",
+          isTypeOnly: clauseIsTypeOnly,
+          node: clause.name
+        });
+      }
+      const bindings = clause.namedBindings;
+      if (bindings === void 0) {
+        continue;
+      }
+      if (ts30.isNamespaceImport(bindings)) {
+        symbols.set(bindings.name.text, {
+          kind: "import",
+          name: bindings.name.text,
+          moduleSpecifier,
+          importedName: null,
+          isTypeOnly: clauseIsTypeOnly,
+          node: bindings.name
+        });
+      } else {
+        for (const element of bindings.elements) {
+          symbols.set(element.name.text, {
+            kind: "import",
+            name: element.name.text,
+            moduleSpecifier,
+            importedName: (element.propertyName ?? element.name).text,
+            isTypeOnly: clauseIsTypeOnly || element.isTypeOnly,
+            node: element.name
+          });
+        }
+      }
+    } else if (ts30.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        forEachBindingName(decl.name, (id) => addLocal(id, decl));
+      }
+    } else if (ts30.isFunctionDeclaration(stmt) || ts30.isClassDeclaration(stmt) || ts30.isEnumDeclaration(stmt) || ts30.isImportEqualsDeclaration(stmt)) {
+      if (ts30.isImportEqualsDeclaration(stmt) && stmt.isTypeOnly) {
+        continue;
+      }
+      addLocal(stmt.name, stmt);
+    } else if (ts30.isModuleDeclaration(stmt) && ts30.isIdentifier(stmt.name)) {
+      if (stmt.body !== void 0 && isInstantiatedModuleBody(stmt.body)) {
+        addLocal(stmt.name, stmt);
+      }
+    }
+  }
+  moduleScopeCache.set(sf, symbols);
+  return symbols;
+}
+function forEachBindingName(name, fn) {
+  if (ts30.isIdentifier(name)) {
+    fn(name);
+    return;
+  }
+  for (const element of name.elements) {
+    if (!ts30.isOmittedExpression(element)) {
+      forEachBindingName(element.name, fn);
+    }
+  }
+}
+function isInstantiatedModuleBody(body) {
+  if (ts30.isModuleDeclaration(body)) {
+    return body.body !== void 0 && isInstantiatedModuleBody(body.body);
+  }
+  if (!ts30.isModuleBlock(body)) {
+    return false;
+  }
+  return body.statements.some((stmt) => !ts30.isInterfaceDeclaration(stmt) && !ts30.isTypeAliasDeclaration(stmt));
+}
+
+// packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/diagnostic.js
+import ts31 from "typescript";
+function makeTemplateDiagnostic(id, mapping, span, category, code, messageText, relatedMessages, deprecatedDiagInfo) {
+  if (mapping.type === "direct") {
+    let relatedInformation = [];
+    if (relatedMessages !== void 0) {
+      for (const relatedMessage of relatedMessages) {
+        relatedInformation.push({
+          category: ts31.DiagnosticCategory.Message,
+          code: 0,
+          file: relatedMessage.sourceFile ?? mapping.node.getSourceFile(),
+          start: relatedMessage.start,
+          length: relatedMessage.end - relatedMessage.start,
+          messageText: relatedMessage.text
+        });
+      }
+    }
+    if (deprecatedDiagInfo !== void 0) {
+      relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
+    }
+    return {
+      source: "ngtsc",
+      code,
+      category,
+      messageText,
+      file: mapping.node.getSourceFile(),
+      sourceFile: mapping.node.getSourceFile(),
+      typeCheckId: id,
+      start: span.start.offset,
+      length: span.end.offset - span.start.offset,
+      relatedInformation,
+      reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
+    };
+  } else if (mapping.type === "indirect" || mapping.type === "external") {
+    const componentSf = mapping.componentClass.getSourceFile();
+    const componentName = mapping.componentClass.name.text;
+    const fileName = mapping.type === "indirect" ? `${componentSf.fileName} (${componentName} template)` : mapping.templateUrl;
+    let sf;
+    try {
+      sf = getParsedTemplateSourceFile(fileName, mapping);
+    } catch (e) {
+      let relatedInformation2 = [];
+      if (relatedMessages !== void 0) {
+        for (const relatedMessage of relatedMessages) {
+          relatedInformation2.push({
+            category: ts31.DiagnosticCategory.Message,
+            code: 0,
+            file: relatedMessage.sourceFile ?? componentSf,
+            start: relatedMessage.start,
+            length: relatedMessage.end - relatedMessage.start,
+            messageText: relatedMessage.text
+          });
+        }
+      }
+      const failureChain = makeDiagnosticChain(`Failed to report an error in '${fileName}' at ${span.start.line + 1}:${span.start.col + 1}`, [makeDiagnosticChain(e?.stack ?? `${e}`)]);
+      return {
+        source: "ngtsc",
+        category,
+        code,
+        messageText: addDiagnosticChain(messageText, [failureChain]),
+        file: componentSf,
+        sourceFile: componentSf,
+        typeCheckId: id,
+        // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
+        // and getEnd() are used because they don't include surrounding whitespace.
+        start: mapping.node.getStart(),
+        length: mapping.node.getEnd() - mapping.node.getStart(),
+        relatedInformation: relatedInformation2,
+        reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
+      };
+    }
+    let relatedInformation = [];
+    if (relatedMessages !== void 0) {
+      for (const relatedMessage of relatedMessages) {
+        relatedInformation.push({
+          category: ts31.DiagnosticCategory.Message,
+          code: 0,
+          file: relatedMessage.sourceFile ?? sf,
+          start: relatedMessage.start,
+          length: relatedMessage.end - relatedMessage.start,
+          messageText: relatedMessage.text
+        });
+      }
+    }
+    let typeForMessage;
+    if (category === ts31.DiagnosticCategory.Warning) {
+      typeForMessage = "Warning";
+    } else if (category === ts31.DiagnosticCategory.Suggestion) {
+      typeForMessage = "Suggestion";
+    } else if (category === ts31.DiagnosticCategory.Message) {
+      typeForMessage = "Message";
+    } else {
+      typeForMessage = "Error";
+    }
+    if (deprecatedDiagInfo !== void 0) {
+      relatedInformation.push(...deprecatedDiagInfo.relatedMessages ?? []);
+    }
+    relatedInformation.push({
+      category: ts31.DiagnosticCategory.Message,
+      code: 0,
+      file: componentSf,
+      // mapping.node represents either the 'template' or 'templateUrl' expression. getStart()
+      // and getEnd() are used because they don't include surrounding whitespace.
+      start: mapping.node.getStart(),
+      length: mapping.node.getEnd() - mapping.node.getStart(),
+      messageText: `${typeForMessage} occurs in the template of component ${componentName}.`
+    });
+    return {
+      source: "ngtsc",
+      category,
+      code,
+      messageText,
+      file: sf,
+      sourceFile: componentSf,
+      typeCheckId: id,
+      start: span.start.offset,
+      length: span.end.offset - span.start.offset,
+      // Show a secondary message indicating the component whose template contains the error.
+      relatedInformation,
+      reportsDeprecated: deprecatedDiagInfo?.reportsDeprecated
+    };
+  } else {
+    throw new Error(`Unexpected source mapping type: ${mapping.type}`);
+  }
+}
+var TemplateSourceFile = Symbol("TemplateSourceFile");
+function getParsedTemplateSourceFile(fileName, mapping) {
+  if (mapping[TemplateSourceFile] === void 0) {
+    mapping[TemplateSourceFile] = parseTemplateAsSourceFile(fileName, mapping.template);
+  }
+  return mapping[TemplateSourceFile];
+}
+var parseTemplateAsSourceFileForTest = null;
+function parseTemplateAsSourceFile(fileName, template) {
+  if (parseTemplateAsSourceFileForTest !== null) {
+    return parseTemplateAsSourceFileForTest(fileName, template);
+  }
+  return ts31.createSourceFile(
+    fileName,
+    template,
+    ts31.ScriptTarget.Latest,
+    /* setParentNodes */
+    false,
+    ts31.ScriptKind.JSX
+  );
+}
+
+// packages/compiler-cli/src/ngtsc/typecheck/diagnostics/src/id.js
+var TYPE_CHECK_ID_MAP = Symbol("TypeCheckId");
+function getTypeCheckId2(clazz) {
+  const sf = clazz.getSourceFile();
+  if (sf[TYPE_CHECK_ID_MAP] === void 0) {
+    sf[TYPE_CHECK_ID_MAP] = /* @__PURE__ */ new Map();
+  }
+  if (sf[TYPE_CHECK_ID_MAP].get(clazz) === void 0) {
+    sf[TYPE_CHECK_ID_MAP].set(clazz, `tcb${sf[TYPE_CHECK_ID_MAP].size + 1}`);
+  }
+  return sf[TYPE_CHECK_ID_MAP].get(clazz);
+}
+
+// packages/compiler-cli/src/ngtsc/typecheck/src/diagnostics.js
+function isAccessOnThis(text, start) {
+  return text.substring(start - 5, start) === "this." || text.substring(start - 7, start) === "(this).";
+}
+function shouldReportTemplateDiagnostic(code, tcbText, startOffset) {
+  if (code === void 0) {
+    return true;
+  }
+  const numericCode = typeof code === "string" ? Number(code) : code;
+  if (numericCode === 6133) {
+    return false;
+  } else if (numericCode === 6199) {
+    return false;
+  } else if (numericCode === 2695) {
+    return false;
+  } else if (numericCode === 7006) {
+    return false;
+  } else if (numericCode === 2341) {
+    if (tcbText !== void 0 && startOffset !== void 0) {
+      if (isAccessOnThis(tcbText, startOffset)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+function shouldReportDiagnostic(diagnostic) {
+  return shouldReportTemplateDiagnostic(diagnostic.code, diagnostic.file?.text, diagnostic.start);
+}
+function translateDiagnostic(diagnostic, resolver) {
+  if (diagnostic.file === void 0 || diagnostic.start === void 0) {
+    return null;
+  }
+  const fullMapping = getSourceMapping(
+    diagnostic.file,
+    diagnostic.start,
+    resolver,
+    /*isDiagnosticsRequest*/
+    true
+  );
+  if (fullMapping === null) {
+    return null;
+  }
+  const { sourceLocation, sourceMapping: templateSourceMapping, span } = fullMapping;
+  return makeTemplateDiagnostic(sourceLocation.id, templateSourceMapping, span, diagnostic.category, diagnostic.code, diagnostic.messageText, void 0, diagnostic.reportsDeprecated !== void 0 ? {
+    reportsDeprecated: diagnostic.reportsDeprecated,
+    relatedMessages: diagnostic.relatedInformation
+  } : void 0);
+}
+var PROPERTY_DOES_NOT_EXIST_CODES = /* @__PURE__ */ new Set([
+  2339,
+  2551
+]);
+var IGNORED_GLOBAL_LIBS = /(^|[\\/])lib\.(dom|webworker|scripthost)[^\\/]*\.d\.ts$/;
+function getExposeSymbolSuggestion(tsDiagnostic, componentFile, typeChecker) {
+  const { file, start, length } = tsDiagnostic;
+  if (!PROPERTY_DOES_NOT_EXIST_CODES.has(tsDiagnostic.code) || file === void 0 || start === void 0 || length === void 0 || !isAccessOnThis(file.text, start)) {
+    return null;
+  }
+  const name = file.text.substring(start, start + length);
+  const origin = findSymbolOrigin(name, componentFile, typeChecker);
+  if (origin === null) {
+    return null;
+  }
+  return `'${name}' is ${origin}, but template expressions can only read members of the class. To use it in the template, add it to the class, e.g. 'protected readonly ${name} = ${name};'.`;
+}
+function addExposeSymbolSuggestion(templateDiagnostic, tsDiagnostic, componentFile, typeChecker) {
+  const suggestion = getExposeSymbolSuggestion(tsDiagnostic, componentFile, typeChecker);
+  if (suggestion === null) {
+    return templateDiagnostic;
+  }
+  const messageText = templateDiagnostic.messageText;
+  templateDiagnostic.messageText = typeof messageText === "string" ? `${messageText} ${suggestion}` : { ...messageText, messageText: `${messageText.messageText} ${suggestion}` };
+  return templateDiagnostic;
+}
+function findSymbolOrigin(name, componentFile, typeChecker) {
+  const moduleSymbol = getModuleScopeSymbols(componentFile).get(name);
+  if (moduleSymbol !== void 0) {
+    if (moduleSymbol.kind === "import") {
+      return moduleSymbol.isTypeOnly || !isValueImport(moduleSymbol.node, typeChecker) ? null : "imported in this file";
+    }
+    return "declared in this file";
+  }
+  const globalSymbol = typeChecker.resolveName(
+    name,
+    /* location */
+    void 0,
+    ts32.SymbolFlags.Value,
+    /* excludeGlobals */
+    false
+  );
+  const declarations = globalSymbol?.declarations;
+  if (declarations === void 0 || declarations.length === 0 || declarations.every((decl) => IGNORED_GLOBAL_LIBS.test(decl.getSourceFile().fileName))) {
+    return null;
+  }
+  return "a global";
+}
+function isValueImport(name, typeChecker) {
+  let symbol;
+  try {
+    symbol = typeChecker.getSymbolAtLocation(name);
+  } catch {
+    return true;
+  }
+  if (symbol === void 0) {
+    return true;
+  }
+  if (symbol.flags & ts32.SymbolFlags.Alias) {
+    symbol = typeChecker.getAliasedSymbol(symbol);
+  }
+  return symbol.declarations === void 0 || (symbol.flags & ts32.SymbolFlags.Value) !== 0;
+}
+
 // packages/compiler-cli/src/ngtsc/typecheck/src/template_symbol_builder.js
 import { ArrowFunctionIdentifierParameter, AST, ASTWithName, ASTWithSource, Binary, BindingPipe, MatchSource as MatchSource3, PropertyRead, R3Identifiers as R3Identifiers2, SafePropertyRead, TmplAstBoundAttribute, TmplAstBoundEvent, TmplAstElement, TmplAstLetDeclaration, TmplAstReference, TmplAstTemplate, TmplAstTextAttribute, TmplAstVariable, Unary, unwrapWriteTarget } from "@angular/compiler";
-import ts31 from "typescript";
+import ts34 from "typescript";
 
 // packages/compiler-cli/src/ngtsc/typecheck/src/ts_util.js
-import ts30 from "typescript";
+import ts33 from "typescript";
 function isAccessExpression(node) {
-  return ts30.isPropertyAccessExpression(node) || ts30.isElementAccessExpression(node);
+  return ts33.isPropertyAccessExpression(node) || ts33.isElementAccessExpression(node);
 }
 function isDirectiveDeclaration(node) {
   const sourceFile = node.getSourceFile();
-  return (ts30.isTypeNode(node) || ts30.isIdentifier(node)) && ts30.isVariableDeclaration(node.parent) && (hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.DIRECTIVE) || hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.HOST_DIRECTIVE));
+  return (ts33.isTypeNode(node) || ts33.isIdentifier(node)) && ts33.isVariableDeclaration(node.parent) && (hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.DIRECTIVE) || hasExpressionIdentifier(sourceFile, node, ExpressionIdentifier.HOST_DIRECTIVE));
 }
 function isSymbolAliasOf(firstSymbol, lastSymbol, typeChecker) {
   let currentSymbol = lastSymbol;
   const seenSymbol = /* @__PURE__ */ new Set();
-  while (firstSymbol !== currentSymbol && currentSymbol !== void 0 && currentSymbol.flags & ts30.SymbolFlags.Alias) {
+  while (firstSymbol !== currentSymbol && currentSymbol !== void 0 && currentSymbol.flags & ts33.SymbolFlags.Alias) {
     if (seenSymbol.has(currentSymbol)) {
       break;
     }
@@ -5919,7 +6291,7 @@ var SymbolBuilder = class {
     const elementSourceSpan = element.startSourceSpan ?? element.sourceSpan;
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: elementSourceSpan,
-      filter: ts31.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null) {
       return null;
@@ -6036,10 +6408,10 @@ var SymbolBuilder = class {
       if (!isAccessExpression(n)) {
         return false;
       }
-      if (ts31.isPropertyAccessExpression(n)) {
+      if (ts34.isPropertyAccessExpression(n)) {
         return n.name.getText() === expectedAccess;
       } else {
-        return ts31.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === expectedAccess;
+        return ts34.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === expectedAccess;
       }
     }
     const outputFieldAccesses = findAllMatchingNodes(this.typeCheckBlock, {
@@ -6049,7 +6421,7 @@ var SymbolBuilder = class {
     const bindings = [];
     for (const outputFieldAccess of outputFieldAccesses) {
       if (consumer instanceof TmplAstTemplate || consumer instanceof TmplAstElement) {
-        if (!ts31.isPropertyAccessExpression(outputFieldAccess)) {
+        if (!ts34.isPropertyAccessExpression(outputFieldAccess)) {
           continue;
         }
         const addEventListener = outputFieldAccess.name;
@@ -6064,7 +6436,7 @@ var SymbolBuilder = class {
           tcbTypeLocation: this.getTcbSpanForNode(addEventListener)
         });
       } else {
-        if (!ts31.isElementAccessExpression(outputFieldAccess)) {
+        if (!ts34.isElementAccessExpression(outputFieldAccess)) {
           continue;
         }
         const target = this.getDirectiveSymbolForAccessExpression(outputFieldAccess, consumer);
@@ -6111,7 +6483,7 @@ var SymbolBuilder = class {
         fieldNode = fieldExpr;
         fieldTypeNode = fieldExpr;
         instanceNode = fieldExpr.expression;
-      } else if (ts31.isIdentifier(fieldExpr)) {
+      } else if (ts34.isIdentifier(fieldExpr)) {
         const restrictedField = unwrapRestrictedFieldTempVariable(this.typeCheckBlock, fieldExpr);
         if (restrictedField === null) {
           continue;
@@ -6159,13 +6531,13 @@ var SymbolBuilder = class {
   getSymbolOfVariable(variable) {
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: variable.sourceSpan,
-      filter: ts31.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null) {
       return null;
     }
     let initializerNode = null;
-    if (ts31.isForOfStatement(node.parent.parent)) {
+    if (ts34.isForOfStatement(node.parent.parent)) {
       initializerNode = node;
     } else if (node.initializer !== void 0) {
       initializerNode = node.initializer;
@@ -6193,16 +6565,16 @@ var SymbolBuilder = class {
     }
     let node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: ref.sourceSpan,
-      filter: ts31.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null || node.initializer === void 0) {
       return null;
     }
     let targetNode = node.initializer;
-    if (ts31.isCallExpression(targetNode)) {
+    if (ts34.isCallExpression(targetNode)) {
       return null;
     }
-    if (ts31.isParenthesizedExpression(targetNode) && ts31.isAsExpression(targetNode.expression)) {
+    if (ts34.isParenthesizedExpression(targetNode) && ts34.isAsExpression(targetNode.expression)) {
       targetNode = node.name;
     }
     const targetLocation = {
@@ -6237,7 +6609,7 @@ var SymbolBuilder = class {
   getSymbolOfLetDeclaration(decl) {
     const node = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: decl.sourceSpan,
-      filter: ts31.isVariableDeclaration
+      filter: ts34.isVariableDeclaration
     });
     if (node === null || node.initializer === void 0) {
       return null;
@@ -6252,9 +6624,9 @@ var SymbolBuilder = class {
   getSymbolOfPipe(expression) {
     const methodAccessId = findFirstMatchingNode(this.typeCheckBlock, {
       withSpan: expression.nameSpan,
-      filter: ts31.isIdentifier
+      filter: ts34.isIdentifier
     });
-    if (methodAccessId === null || !ts31.isPropertyAccessExpression(methodAccessId.parent)) {
+    if (methodAccessId === null || !ts34.isPropertyAccessExpression(methodAccessId.parent)) {
       return null;
     }
     const methodAccess = methodAccessId.parent;
@@ -6297,7 +6669,7 @@ var SymbolBuilder = class {
     if (isPropertyRead || expression instanceof SafePropertyRead) {
       node = findFirstMatchingNode(this.typeCheckBlock, {
         withSpan,
-        filter: ts31.isPropertyAccessExpression
+        filter: ts34.isPropertyAccessExpression
       });
     }
     if (node === null) {
@@ -6310,7 +6682,7 @@ var SymbolBuilder = class {
       });
       if (nameNode !== null) {
         node = nameNode;
-        while (node.parent !== void 0 && (ts31.isParenthesizedExpression(node.parent) || ts31.isNonNullExpression(node.parent) || ts31.isPropertyAccessExpression(node.parent) && node.parent.name === node)) {
+        while (node.parent !== void 0 && (ts34.isParenthesizedExpression(node.parent) || ts34.isNonNullExpression(node.parent) || ts34.isPropertyAccessExpression(node.parent) && node.parent.name === node)) {
           node = node.parent;
         }
       }
@@ -6318,10 +6690,10 @@ var SymbolBuilder = class {
     if (node === null) {
       return null;
     }
-    while (ts31.isParenthesizedExpression(node)) {
+    while (ts34.isParenthesizedExpression(node)) {
       node = node.expression;
     }
-    if (expression instanceof SafePropertyRead && ts31.isConditionalExpression(node)) {
+    if (expression instanceof SafePropertyRead && ts34.isConditionalExpression(node)) {
       return {
         tcbLocation: this.getTcbLocationForNode(node.whenTrue),
         tcbTypeLocation: this.getTcbSpanForNode(node),
@@ -6336,7 +6708,7 @@ var SymbolBuilder = class {
     }
   }
   getTcbSpanForNode(node) {
-    while (ts31.isParenthesizedExpression(node)) {
+    while (ts34.isParenthesizedExpression(node)) {
       node = node.expression;
     }
     return {
@@ -6347,7 +6719,7 @@ var SymbolBuilder = class {
     };
   }
   getTcbLocationForNode(node) {
-    while (ts31.isParenthesizedExpression(node)) {
+    while (ts34.isParenthesizedExpression(node)) {
       node = node.expression;
     }
     return {
@@ -6357,19 +6729,19 @@ var SymbolBuilder = class {
     };
   }
   getTcbPositionForNode(node) {
-    if (ts31.isTypeReferenceNode(node)) {
+    if (ts34.isTypeReferenceNode(node)) {
       return this.getTcbPositionForNode(node.typeName);
-    } else if (ts31.isQualifiedName(node)) {
+    } else if (ts34.isQualifiedName(node)) {
       return node.right.getStart();
-    } else if (ts31.isPropertyAccessExpression(node)) {
+    } else if (ts34.isPropertyAccessExpression(node)) {
       return node.name.getStart();
-    } else if (ts31.isElementAccessExpression(node)) {
+    } else if (ts34.isElementAccessExpression(node)) {
       return node.argumentExpression.getStart();
-    } else if (ts31.isCallExpression(node)) {
+    } else if (ts34.isCallExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
-    } else if (ts31.isAsExpression(node)) {
+    } else if (ts34.isAsExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
-    } else if (ts31.isNonNullExpression(node)) {
+    } else if (ts34.isNonNullExpression(node)) {
       return this.getTcbPositionForNode(node.expression);
     } else {
       return node.getStart();
@@ -6383,13 +6755,13 @@ function sourceSpanEqual(a, b) {
   return a.start.offset === b.start.offset && a.end.offset === b.end.offset;
 }
 function unwrapSignalInputWriteTAccessor(expr) {
-  if (!ts31.isElementAccessExpression(expr) || !ts31.isPropertyAccessExpression(expr.argumentExpression)) {
+  if (!ts34.isElementAccessExpression(expr) || !ts34.isPropertyAccessExpression(expr.argumentExpression)) {
     return null;
   }
-  if (!ts31.isIdentifier(expr.argumentExpression.name) || expr.argumentExpression.name.text !== R3Identifiers2.InputSignalBrandWriteType.name) {
+  if (!ts34.isIdentifier(expr.argumentExpression.name) || expr.argumentExpression.name.text !== R3Identifiers2.InputSignalBrandWriteType.name) {
     return null;
   }
-  if (!ts31.isPropertyAccessExpression(expr.expression) && !ts31.isElementAccessExpression(expr.expression) && !ts31.isIdentifier(expr.expression)) {
+  if (!ts34.isPropertyAccessExpression(expr.expression) && !ts34.isElementAccessExpression(expr.expression) && !ts34.isIdentifier(expr.expression)) {
     throw new Error("Unexpected expression for signal input write type.");
   }
   return {
@@ -6399,16 +6771,16 @@ function unwrapSignalInputWriteTAccessor(expr) {
 }
 function unwrapRestrictedFieldTempVariable(typeCheckBlock, id) {
   const declaration = findVariableDeclaration(typeCheckBlock, id.text);
-  if (declaration === null || declaration.initializer === void 0 || !ts31.isAsExpression(declaration.initializer) || !ts31.isIndexedAccessTypeNode(declaration.initializer.type)) {
+  if (declaration === null || declaration.initializer === void 0 || !ts34.isAsExpression(declaration.initializer) || !ts34.isIndexedAccessTypeNode(declaration.initializer.type)) {
     return null;
   }
   const type = declaration.initializer.type;
   const { indexType } = type;
   let objectType = type.objectType;
-  while (ts31.isParenthesizedTypeNode(objectType)) {
+  while (ts34.isParenthesizedTypeNode(objectType)) {
     objectType = objectType.type;
   }
-  if (!ts31.isTypeQueryNode(objectType) || !ts31.isIdentifier(objectType.exprName) || !ts31.isLiteralTypeNode(indexType) || !ts31.isStringLiteralLike(indexType.literal)) {
+  if (!ts34.isTypeQueryNode(objectType) || !ts34.isIdentifier(objectType.exprName) || !ts34.isLiteralTypeNode(indexType) || !ts34.isStringLiteralLike(indexType.literal)) {
     return null;
   }
   const fieldReference = findRestrictedFieldReference(typeCheckBlock, objectType.exprName.text, indexType.literal.text);
@@ -6428,7 +6800,7 @@ function findRestrictedFieldReference(root, instanceName, fieldName) {
     if (result !== null) {
       return;
     }
-    if (ts31.isTypeQueryNode(node) && ts31.isQualifiedName(node.exprName) && ts31.isIdentifier(node.exprName.left) && node.exprName.left.text === instanceName && node.exprName.right.text === fieldName) {
+    if (ts34.isTypeQueryNode(node) && ts34.isQualifiedName(node.exprName) && ts34.isIdentifier(node.exprName.left) && node.exprName.left.text === instanceName && node.exprName.right.text === fieldName) {
       result = node.exprName;
       return;
     }
@@ -6443,7 +6815,7 @@ function findVariableDeclaration(root, name) {
     if (result !== null) {
       return;
     }
-    if (ts31.isVariableDeclaration(node) && ts31.isIdentifier(node.name) && node.name.text === name) {
+    if (ts34.isVariableDeclaration(node) && ts34.isIdentifier(node.name) && node.name.text === name) {
       result = node;
       return;
     }
@@ -6464,7 +6836,6 @@ export {
   makeDiagnostic,
   makeDiagnosticChain,
   makeRelatedInformation,
-  addDiagnosticChain,
   isFatalDiagnosticError,
   isLocalCompilationDiagnostics,
   ExtendedTemplateDiagnosticName,
@@ -6560,6 +6931,8 @@ export {
   PotentialImportKind,
   PotentialImportMode,
   SymbolKind,
+  makeTemplateDiagnostic,
+  getTypeCheckId2 as getTypeCheckId,
   TypeParameterEmitter,
   tempPrint,
   TcbInliningRequirement,
@@ -6571,6 +6944,10 @@ export {
   ensureTypeCheckFilePreparationImports,
   checkIfGenericTypeBoundsCanBeEmitted,
   generateTcbTypeParameters,
+  shouldReportTemplateDiagnostic,
+  shouldReportDiagnostic,
+  translateDiagnostic,
+  addExposeSymbolSuggestion,
   SymbolBuilder
 };
 /**
@@ -6587,4 +6964,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-MHPKTB2E.js.map
+//# sourceMappingURL=chunk-RI2AU53K.js.map

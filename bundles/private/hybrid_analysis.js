@@ -13,8 +13,9 @@ import {
   hasExpressionIdentifier,
   hasIgnoreForDiagnosticsMarker,
   isInHostBindingTcb,
-  readSpanComment
-} from "../chunk-MHPKTB2E.js";
+  readSpanComment,
+  shouldReportTemplateDiagnostic
+} from "../chunk-RI2AU53K.js";
 import "../chunk-OLDMI3RF.js";
 import "../chunk-UTWH365F.js";
 import "../chunk-KWAGEHJJ.js";
@@ -30,7 +31,8 @@ export {
   hasExpressionIdentifier,
   hasIgnoreForDiagnosticsMarker,
   isInHostBindingTcb,
-  readSpanComment
+  readSpanComment,
+  shouldReportTemplateDiagnostic
 };
 /**
  * @license

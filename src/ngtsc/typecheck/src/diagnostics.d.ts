@@ -9,6 +9,12 @@ import ts from 'typescript';
 import { TemplateDiagnostic } from '../api';
 import { TypeCheckSourceResolver } from './tcb_util';
 /**
+ * Determines if a template diagnostic with the given error code should be reported. Some
+ * diagnostics are produced because of the way TCBs are generated; those diagnostics should not be
+ * reported as type check errors of the template.
+ */
+export declare function shouldReportTemplateDiagnostic(code: number | string | undefined, tcbText?: string, startOffset?: number): boolean;
+/**
  * Determines if the diagnostic should be reported. Some diagnostics are produced because of the
  * way TCBs are generated; those diagnostics should not be reported as type check errors of the
  * template.
