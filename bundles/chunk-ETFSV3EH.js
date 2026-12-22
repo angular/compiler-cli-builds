@@ -457,7 +457,7 @@ import semver2 from "semver";
 // packages/compiler-cli/linker/src/file_linker/partial_linkers/util.js
 import { createMayBeForwardRefExpression, outputAst as o2 } from "@angular/compiler";
 import semver from "semver";
-var PLACEHOLDER_VERSION = "22.4.0-next.2+sha-306d831";
+var PLACEHOLDER_VERSION = "22.4.0-next.2+sha-6c5cd0c";
 function wrapReference(wrapped) {
   return { value: wrapped, type: wrapped };
 }
