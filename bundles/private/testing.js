@@ -4,7 +4,7 @@
     
 import {
   getInitializerApiJitTransform
-} from "../chunk-L4EOYMJF.js";
+} from "../chunk-2QVU633C.js";
 import {
   ImportedSymbolsTracker,
   TypeScriptReflectionHost
