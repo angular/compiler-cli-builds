@@ -145,7 +145,7 @@ var ErrorCode;
 import { VERSION } from "@angular/compiler";
 var DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
-  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.2+sha-ff05c34";
+  const isPreRelease = full.includes("-next") || full.includes("-rc") || full === "22.4.0-next.2+sha-de12159";
   const prefix = isPreRelease ? "next" : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 })();
