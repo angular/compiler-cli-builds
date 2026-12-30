@@ -5,7 +5,7 @@
 import {
   DiagnosticCategoryLabel,
   NgCompiler
-} from "../chunk-7ZC5KDNA.js";
+} from "../chunk-Z6XFOAZQ.js";
 import {
   CompilationMode,
   createForwardRefResolver,
@@ -17,7 +17,7 @@ import {
   parseDecoratorInputTransformFunction,
   queryDecoratorNames,
   unwrapExpression
-} from "../chunk-2QVU633C.js";
+} from "../chunk-JZQZYQZT.js";
 import {
   DtsMetadataReader,
   DynamicValue,
