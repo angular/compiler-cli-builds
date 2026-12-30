@@ -50,7 +50,7 @@ import {
   tryParseInitializerApi,
   untagAllTsFiles,
   wrapTypeReference
-} from "./chunk-KRHVZXBQ.js";
+} from "./chunk-H7KJNCAT.js";
 import {
   AbsoluteModuleStrategy,
   AliasStrategy,
@@ -5378,4 +5378,4 @@ export {
  * Use of this source code is governed by an MIT-style license that can be
  * found in the LICENSE file at https://angular.dev/license
  */
-//# sourceMappingURL=chunk-6APYYLZ7.js.map
+//# sourceMappingURL=chunk-U7Q6HYQE.js.map
